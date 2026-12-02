@@ -1,104 +1,90 @@
 import React, { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import { toast } from "react-toastify";
-import { BsFillArrowLeftCircleFill } from "react-icons/bs";
+import { FiPlus } from "react-icons/fi";
+import PageHeader from "../../../Shared/PageHeader";
+import { apiFetch } from "../../../../services/api";
 
 const CreateInvoiceCategory = () => {
-  const [loading, setLoading] = useState(null);
-  const naivgate = useNavigate();
+  const [loading, setLoading] = useState(false);
+  const navigate = useNavigate();
 
-  const handleSubmit = (event) => {
-
-    setLoading(true);
-
+  const handleSubmit = async (event) => {
     event.preventDefault();
     const form = event.target;
-    const name = form.name.value;
-    const description = form.description.value;
+    const name = form.name.value.trim();
+    const description = form.description.value.trim();
+    if (!name) return toast.error("Please enter a category name.");
 
-    const createInvoiceCategoryData = {
-      name: name,
-      description: description,
-    };
-    fetch(`https://hms-server-uniceh.vercel.app/api/v1/category/create`, {
-      method: "POST",
-      headers: {
-        "content-type": "application/json",
-        Authorization: `Bearer ${localStorage.getItem("LoginToken")}`,
-      },
-      body: JSON.stringify(createInvoiceCategoryData),
-    })
-      .then((res) => res.json())
-      .then((result) => {
-        setLoading(false);
-        if (result.status === "success") {
-          toast.success(result.message);
-          naivgate("/categories");
-        } else {
-          toast.error(result.error);
-        }
-        form.reset();
-      })
-      .catch((error) => {
-        setLoading(false);
-        toast.error(error);
+    setLoading(true);
+    try {
+      const result = await apiFetch("/category/create", {
+        method: "POST",
+        body: JSON.stringify({ name, description }),
       });
+      if (result.status === "success") {
+        toast.success(result.message);
+        navigate("/categories");
+      } else {
+        toast.error(result.error || "Failed to create category");
+      }
+    } finally {
+      setLoading(false);
+    }
   };
+
   return (
-    <>
-      <Link to="/categories">
-        <p className="m-5 ml-20 flex gap-2 items-center hover:text-tahiti-primary transition-colors">
-          <BsFillArrowLeftCircleFill className="scale-125"></BsFillArrowLeftCircleFill>
-          Go Back
-        </p>
-      </Link>
-      <div className="mx-20 p-10 bg-tahiti-white border border-tahiti-cyan rounded-md">
-        <form
-          onSubmit={handleSubmit}
-          action=""
-          class="container flex flex-col mx-auto space-y-12"
-        >
-          <h1 className="text-3xl font-semibold text-tahiti-primary text-center">
-            Create Test Category
-          </h1>
-          <fieldset class="grid grid-cols-2 gap-6 rounded-md justify-items-center">
-            <div className="col-span-full flex w-1/2 sm:col-span-3">
-              <p className="text-xl font-medium w-1/4">Name: </p>
-              <input
-                id="name"
-                type="text"
-                className="w-3/4 rounded-md border p-1 "
-              />
-            </div>
-            <div className="col-span-full flex w-1/2 sm:col-span-3">
-              <div class="w-1/4">
-                <p className="text-xl font-medium">Desciption: </p>
-                <p className="">(Optional) </p>
-              </div>
-              <textarea
-                id="description"
-                type="text"
-                className="w-3/4 rounded-md border p-1 "
-              />
-            </div>
-            <button
-              type="submit"
-              className="btn btn-ghost btn-md w-1/4 bg-tahiti-primary col-span-2"
-            >
-              {loading ? (
-                <img
-                  src="/assets/loading.png"
-                  className="w-6 mx-8 animate-spin"
-                  alt=""
-                />
-              ) : (
-                "Create Category"
-              )}
-            </button>
-          </fieldset>
-        </form>
-      </div>
-    </>
+    <div className="max-w-2xl mx-auto">
+      <PageHeader
+        title="Create Test Category"
+        subtitle="Add a new top-level diagnostic department"
+        backTo="/categories"
+        backLabel="Back to Test Catalog"
+      />
+
+      <form onSubmit={handleSubmit} className="hms-card p-5 sm:p-8 space-y-5">
+        <div>
+          <label htmlFor="name" className="hms-label">
+            Department Name *
+          </label>
+          <input
+            id="name"
+            name="name"
+            type="text"
+            required
+            placeholder="e.g., Microbiology & Immunology"
+            className="hms-input"
+          />
+        </div>
+
+        <div>
+          <label htmlFor="description" className="hms-label">
+            Description (Optional)
+          </label>
+          <textarea
+            id="description"
+            name="description"
+            rows={3}
+            placeholder="Brief overview of tests in this department"
+            className="hms-input"
+          />
+        </div>
+
+        <div className="flex justify-end gap-3 pt-2">
+          <button
+            type="button"
+            onClick={() => navigate("/categories")}
+            className="hms-btn-outline"
+          >
+            Cancel
+          </button>
+          <button type="submit" disabled={loading} className="hms-btn-primary">
+            <FiPlus className="w-4 h-4" />
+            {loading ? "Creating..." : "Create Category"}
+          </button>
+        </div>
+      </form>
+    </div>
   );
 };
 

@@ -1,331 +1,197 @@
 import React, { useEffect, useReducer } from "react";
 import { Link } from "react-router-dom";
+import { FiLayers } from "react-icons/fi";
 import useUserData from "../../../Hooks/useUserData";
 import Spinner from "../../../Shared/Spinner";
-import { MdSearch } from "react-icons/md";
-import { toast } from "react-toastify";
 import TestRow from "./TestRow";
+import PageHeader from "../../../Shared/PageHeader";
+import SearchFilterBar from "../../../Shared/SearchFilterBar";
+import Pagination from "../../../Shared/Pagination";
+import EmptyState from "../../../Shared/EmptyState";
+import { apiFetch } from "../../../../services/api";
 
 const initialState = {
   loading: true,
-  invoices: [],
+  tests: [],
   key: "",
   value: "",
   refetch: true,
   count: 0,
   pageNumber: 1,
   size: 10,
-  dropdown: false,
-  search: null,
+  search: false,
 };
 
 const reducer = (state, action) => {
   switch (action.type) {
     case "SET_LOADING":
+      return { ...state, loading: action.payload };
+    case "SET_DATA":
       return {
         ...state,
+        tests: action.payload.data || [],
+        count: action.payload.total || 0,
         loading: false,
       };
-    case "SET_INVOICES":
-      return {
-        ...state,
-        invoices: action.payload,
-      };
-    case "SET_COUNT":
-      return {
-        ...state,
-        count: action.payload,
-      };
     case "SET_PAGE_NUMBER":
-      return {
-        ...state,
-        pageNumber: action.payload,
-      };
-    case "SET_SIZE":
-      return {
-        ...state,
-        size: action.payload,
-      };
+      return { ...state, pageNumber: action.payload };
     case "SET_KEY":
-      return {
-        ...state,
-        key: action.payload,
-      };
+      return { ...state, key: action.payload };
     case "SET_VALUE":
-      return {
-        ...state,
-        value: action.payload,
-      };
+      return { ...state, value: action.payload };
     case "SET_REFETCH":
-      return {
-        ...state,
-        refetch: !state.refetch,
-      };
-    case "SET_DROPDOWN":
-      return {
-        ...state,
-        dropdown: action.payload,
-      };
+      return { ...state, refetch: !state.refetch };
     case "SET_SEARCH":
-      return {
-        ...state,
-        search: action.payload,
-      };
-    case "SET_PAGENUMBER":
-      return {
-        ...state,
-        pageNumber: action.payload,
-      };
-    case "SET_SIZE":
-      return {
-        ...state,
-        size: action.payload,
-      };
+      return { ...state, search: action.payload };
+    case "CLEAR_SEARCH":
+      return { ...state, key: "", value: "", pageNumber: 1, search: false, refetch: !state.refetch };
     default:
       return state;
   }
 };
 
-const AllTest = () => {
-  const { role, loading } = useUserData();
+const FILTER_OPTIONS = [
+  { value: "serialId", label: "Serial ID" },
+  { value: "patientName", label: "Patient Name" },
+  { value: "testName", label: "Test Name" },
+  { value: "available", label: "Report Status" },
+];
 
+const DROPDOWN_MAP = {
+  available: [
+    { value: "true", label: "Ready / Available" },
+    { value: "false", label: "Pending" },
+  ],
+};
+
+const AllTest = () => {
+  const { role, loading: authLoading } = useUserData();
   const [state, dispatch] = useReducer(reducer, initialState);
 
-  const pages = Math.ceil(state.count / state.size);
-
-  const increasePageNumber = () => {
-    if (state.pageNumber < pages) {
-      dispatch({ type: "SET_PAGENUMBER", payload: state.pageNumber + 1 });
-    }
-  };
-
-  const decreasePageNumber = () => {
-    if (state.pageNumber > 1) {
-      dispatch({ type: "SET_PAGENUMBER", payload: state.pageNumber - 1 });
-    } else {
-      dispatch({ type: "SET_PAGENUMBER", payload: 1 });
-    }
-  };
+  const canUpdate =
+    role === "labaratorist" || role === "super-admin" || role === "admin";
+  const isAdmin = role === "super-admin" || role === "admin";
 
   useEffect(() => {
-    dispatch({
-      type: "SET_SEARCH",
-      payload: state.key && state.value ? true : false,
-    });
-    fetch(
-      `https://hms-server-uniceh.vercel.app/api/v1/test/all?page=${state.pageNumber}&limit=${state.size}&key=${state.key}&value=${state.value}`,
-      {
-        headers: {
-          Authorization: `Bearer ${localStorage.getItem("LoginToken")}`,
-        },
-      }
-    )
-      .then((res) => res.json())
-      .then((data) => {
-        dispatch({ type: "SET_LOADING" });
-        dispatch({
-          type: "SET_COUNT",
-          payload: data?.total,
-        });
-        dispatch({
-          type: "SET_INVOICES",
-          payload: data?.data,
-        });
+    let active = true;
+    const load = async () => {
+      dispatch({ type: "SET_LOADING", payload: true });
+      dispatch({
+        type: "SET_SEARCH",
+        payload: Boolean(state.key && state.value),
       });
+      const qs = new URLSearchParams({
+        page: state.pageNumber,
+        limit: state.size,
+        key: state.key,
+        value: state.value,
+      });
+      const data = await apiFetch(`/test/all?${qs.toString()}`);
+      if (active) dispatch({ type: "SET_DATA", payload: data || {} });
+    };
+    load();
+    return () => {
+      active = false;
+    };
   }, [state.pageNumber, state.size, state.refetch]);
 
-  // Loading functionality
-  if (state.loading || loading) return <Spinner></Spinner>;
-  else if (state.invoices?.length === 0)
-    return (
-      <>
-        <h2 className="text-tahiti-red text-center mt-40 text-3xl">
-          No Test Found
-        </h2>
-        {state.key || state.value ? (
-          <button
-            onClick={() => {
-              dispatch({ type: "SET_KEY", payload: "" });
-              dispatch({ type: "SET_VALUE", payload: "" });
-              dispatch({ type: "SET_REFETCH" });
-            }}
-            className="lg:my-5 font-semibold p-1 rounded-md btn-ghost block mx-auto bg-tahiti-darkGreen text-tahiti-white px-4"
-          >
-            Go Back
-          </button>
-        ) : (
-          <div className="flex justify-center gap-4">
-            <Link to={"/"}>
-              <button className="lg:my-5 font-semibold p-1 rounded-md btn-ghost block mx-auto bg-tahiti-darkGreen text-tahiti-white px-4">
-                Back to Dashboard
-              </button>
-            </Link>
-            <Link to={"/categories"}>
-              <button className="lg:my-5 font-semibold p-1 rounded-md btn-ghost block mx-auto bg-tahiti-darkGreen text-tahiti-white px-4">
-                Test Categories
-              </button>
-            </Link>
-          </div>
-        )}
-      </>
-    );
+  if (state.loading || authLoading) return <Spinner label="Loading lab queue..." />;
 
   return (
-    <div className="px-10 bg-tahiti-white">
-      <div className="mb-4 mt-10">
-        <h1 className="text-3xl font-bold mb-2">Tests : {state.count}</h1>
-        <div className="flex items-center justify-between">
-          <Link
-            to={"/categories"}
-            className=" btn btn-xs font-semibold rounded-md btn-ghost bg-tahiti-darkGreen  text-tahiti-white"
-          >
-            all categories
+    <div>
+      <PageHeader
+        title="Diagnostic Lab Tests"
+        count={state.count}
+        subtitle="Manage structured lab panels, rich-text radiology reports, and PDF uploads"
+        actions={
+          <Link to="/categories" className="hms-btn-dark">
+            <FiLayers className="w-4 h-4" />
+            Test Catalog
           </Link>
-          <div className="flex gap-2 items-center">
-            <select
-              type="text"
-              name="name"
-              id="name"
-              className="select select-xs focus:outline-none bg-tahiti-primary w-40 font-bold text-tahiti-white max-w-xs"
-              onChange={(e) => {
-                dispatch({ type: "SET_KEY", payload: e.target.value });
-                if (e.target.value === "available")
-                  dispatch({ type: "SET_DROPDOWN", payload: true });
-                else dispatch({ type: "SET_DROPDOWN", payload: false });
-              }}
-            >
-              <option disabled selected>
-                Select
-              </option>
-              <option className="cursor-pointer" value={"serialId"}>
-                Serial ID{" "}
-              </option>
-              <option className="cursor-pointer" value={"available"}>
-                Status{" "}
-              </option>
-            </select>
+        }
+      />
 
-            {state.dropdown ? (
-              <select
-                type="text"
-                className="select select-xs focus:outline-none bg-tahiti-lightBlue w-40 font-bold max-w-xs"
-                onChange={(e) => {
-                  dispatch({ type: "SET_VALUE", payload: e.target.value });
-                }}
-              >
-                <option disabled selected>
-                  Select
-                </option>
-                <option className="cursor-pointer" value={"true"}>
-                  Yes{" "}
-                </option>
-                <option className="cursor-pointer" value={"false"}>
-                  No{" "}
-                </option>
-              </select>
-            ) : (
-              <input
-                type="text"
-                name="value"
-                id="value"
-                onChange={(e) =>
-                  dispatch({ type: "SET_VALUE", payload: e.target.value })
-                }
-                className="input input-info input-xs w-40 focus:outline-none"
-              />
-            )}
-            <button
-              onClick={() => {
-                if (state.key && state.value) dispatch({ type: "SET_REFETCH" });
-                else toast.error("Please select from options to search");
-              }}
-              type="submit"
-              className="btn btn-xs"
-            >
-              <MdSearch className="cursor-pointer mx-auto" />
-            </button>
+      <div className="hms-card overflow-hidden">
+        <div className="p-4 border-b border-slate-100">
+          <SearchFilterBar
+            options={FILTER_OPTIONS}
+            dropdownMap={DROPDOWN_MAP}
+            selectedKey={state.key}
+            value={state.value}
+            onKeyChange={(val) => dispatch({ type: "SET_KEY", payload: val })}
+            onValueChange={(val) => dispatch({ type: "SET_VALUE", payload: val })}
+            onSearch={() => {
+              dispatch({ type: "SET_PAGE_NUMBER", payload: 1 });
+              dispatch({ type: "SET_REFETCH" });
+            }}
+            onClear={() => dispatch({ type: "CLEAR_SEARCH" })}
+            isActiveSearch={state.search}
+            placeholder="Search lab tests..."
+          />
+        </div>
+
+        {state.tests.length === 0 ? (
+          <div className="p-6">
+            <EmptyState
+              title="No Lab Tests Found"
+              description={
+                state.search
+                  ? "No lab tests matched your filter."
+                  : "Lab tests are automatically created when generating a patient invoice."
+              }
+              action={
+                state.search ? (
+                  <button
+                    onClick={() => dispatch({ type: "CLEAR_SEARCH" })}
+                    className="hms-btn-dark"
+                  >
+                    Clear Filter
+                  </button>
+                ) : (
+                  <Link to="/categories" className="hms-btn-primary">
+                    Browse Test Catalog
+                  </Link>
+                )
+              }
+            />
           </div>
-        </div>
-      </div>
+        ) : (
+          <>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="bg-slate-50/80 border-b border-slate-100 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                    <th className="py-3 px-4">Serial</th>
+                    <th className="py-3 px-4">Patient</th>
+                    <th className="py-3 px-4">Test Name</th>
+                    <th className="py-3 px-4 hidden md:table-cell">Type</th>
+                    <th className="py-3 px-4 hidden sm:table-cell">Date</th>
+                    <th className="py-3 px-4">Status</th>
+                    <th className="py-3 px-4 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 text-sm">
+                  {state.tests.map((test) => (
+                    <TestRow
+                      key={test._id}
+                      test={test}
+                      canUpdate={canUpdate}
+                      isAdmin={isAdmin}
+                      setRefetch={() => dispatch({ type: "SET_REFETCH" })}
+                    />
+                  ))}
+                </tbody>
+              </table>
+            </div>
 
-      <div className="overflow-x-auto ">
-        {state.search && (
-          <p className="mb-2">
-            Showing results for tests with <b>{state.key}</b> of{" "}
-            <b>{state.value}</b>{" "}
-            <button
-              className="btn btn-xs bg-tahiti-grey text-tahiti-red"
-              onClick={() => {
-                dispatch({ type: "SET_KEY", payload: "" });
-                dispatch({ type: "SET_VALUE", payload: "" });
-                dispatch({ type: "SET_REFETCH" });
-              }}
-            >
-              X
-            </button>{" "}
-          </p>
+            <Pagination
+              page={state.pageNumber}
+              totalCount={state.count}
+              pageSize={state.size}
+              onPageChange={(p) => dispatch({ type: "SET_PAGE_NUMBER", payload: p })}
+            />
+          </>
         )}
-        <table className="table w-full bg-tahiti-white text-sm">
-          <thead>
-            <tr>
-              <th>Serial ID</th>
-              <th className="text-center">Patient</th>
-              <th className="text-center">Test</th>
-              <th className="text-center">Date</th>
-              <th className="text-center">Status</th>
-              {role?.includes("labaratorist") && (
-                <th className="text-center">Update</th>
-              )}
-              <th className="text-center">Details</th>
-              {(role?.includes("super-admin") || role?.includes("admin")) && (
-                <th className="text-center">Delete</th>
-              )}
-            </tr>
-          </thead>
-          <tbody>
-            {state.invoices?.map((patient, i) => (
-              <TestRow
-                key={patient._id}
-                invoice={patient}
-                i={i}
-                role={role}
-                setRefetch={() =>
-                  dispatch({ type: "SET_REFETCH", payload: !state.refetch })
-                }
-              ></TestRow>
-            ))}
-          </tbody>
-        </table>
-      </div>
-
-      {/* Pagination Button */}
-      <div className="flex flex-col items-center mt-5 mb-5 text-xl">
-        <span className="text-sm text-gray-700 dark:text-gray-400">
-          Showing Page{" "}
-          <span className="font-semibold text-gray-900 dark:text-white">
-            {state.pageNumber}
-          </span>
-          <span className="font-semibold text-gray-900 dark:text-white"></span>{" "}
-          of{" "}
-          <span className="font-semibold text-gray-900 dark:text-white">
-            {pages}
-          </span>{" "}
-          Pages
-        </span>
-        <div className="inline-flex mt-2 xs:mt-0">
-          <button
-            onClick={decreasePageNumber}
-            className="px-4 py-2 text-sm font-medium bg-tahiti-primary text-tahiti-white rounded-l  dark:hover:bg-tahiti-darkGreen dark:hover:text-tahiti-white"
-          >
-            Prev
-          </button>
-          <button
-            onClick={increasePageNumber}
-            className="px-4 py-2 text-sm font-medium bg-tahiti-primary text-tahiti-white   border-0 border-l  rounded-r dark:hover:bg-tahiti-darkGreen dark:hover:text-tahiti-white"
-          >
-            Next
-          </button>
-        </div>
       </div>
     </div>
   );

@@ -1,76 +1,54 @@
-import React from "react";
-import { useEffect } from "react";
-import { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
+import { FaEdit } from "react-icons/fa";
 import Spinner from "../../../Shared/Spinner";
-import { BsFillArrowLeftCircleFill } from "react-icons/bs";
-import useUserData from "../../../Hooks/useUserData";
+import PageHeader from "../../../Shared/PageHeader";
 import SubCategories from "./Subcategories/SubCategories";
+import { apiFetch } from "../../../../services/api";
 
 const CategoryDetails = () => {
-  const [expense, setExpense] = useState({});
+  const [category, setCategory] = useState(null);
   const [loading, setLoading] = useState(true);
   const [refetch, setRefetch] = useState(true);
-
   const { categoryId } = useParams();
-  const { role } = useUserData();
 
   useEffect(() => {
-    const fetchExpense = async () => {
-      const response = await fetch(
-        `https://hms-server-uniceh.vercel.app/api/v1/category/${categoryId}`,
-        {
-          method: "GET",
-          headers: {
-            Authorization: `Bearer ${localStorage.getItem("LoginToken")}`,
-          },
-        }
-      );
-      const data = await response.json();
-      setExpense(data?.data);
-      setLoading(false);
+    let active = true;
+    setLoading(true);
+    apiFetch(`/category/${categoryId}`).then((data) => {
+      if (active) {
+        setCategory(data?.data || null);
+        setLoading(false);
+      }
+    });
+    return () => {
+      active = false;
     };
-    fetchExpense();
-  }, [refetch]);
+  }, [categoryId, refetch]);
 
-  if (loading) return <Spinner />;
+  if (loading) return <Spinner label="Loading category..." />;
+  if (!category) return null;
 
   return (
-    <div className="p-10">
-      <Link to="/categories">
-        <p className="flex gap-2 mb-2 items-center hover:text-tahiti-primary transition-colors">
-          <BsFillArrowLeftCircleFill className="scale-125"></BsFillArrowLeftCircleFill>
-          Go Back
-        </p>
-      </Link>
-      <div class="container flex flex-col mx-auto ">
-        <h1 className="text-3xl font-semibold text-tahiti-primary mb-8">
-          Main Category Details
-        </h1>
-        <div className=" flex w-1/2 mb-2">
-          <p className="text-xl font-medium w-2/5">Name: </p>
-          <p className="text-xl font-bold text-tahiti-mainBlue">
-            {expense?.name}
-          </p>
-        </div>
+    <div className="space-y-6">
+      <PageHeader
+        title={category.name}
+        subtitle={category.description || "Diagnostic department & test subcategories"}
+        backTo="/categories"
+        backLabel="Back to Test Catalog"
+        actions={
+          <Link to={`/category/update/${categoryId}`} className="hms-btn-outline text-xs">
+            <FaEdit className="w-3.5 h-3.5" />
+            Edit Department
+          </Link>
+        }
+      />
 
-        <div className=" flex w-1/2 mb-2">
-          <p className="text-xl font-medium w-2/5">Description:</p>
-          <p className="text-xl font-bold">{expense?.description || "N/A"}</p>
-        </div>
-      </div>
-      <div className="mt-10">
-        <Link to={`/category/update/${categoryId}`}>
-          <button className="btn btn-xs bg-tahiti-primary border-none">
-            Update
-          </button>
-        </Link>
-      </div>
       <SubCategories
-        expense={expense}
+        expense={category}
         refetch={refetch}
         setRefetch={setRefetch}
-      ></SubCategories>
+      />
     </div>
   );
 };

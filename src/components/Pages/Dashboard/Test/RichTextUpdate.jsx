@@ -1,176 +1,148 @@
 import React, { useEffect, useState } from "react";
 import { AiOutlineFileImage } from "react-icons/ai";
+import { FaSave } from "react-icons/fa";
 import ReactQuill from "react-quill";
 import "react-quill/dist/quill.snow.css";
 import { useNavigate } from "react-router-dom";
 import Swal from "sweetalert2";
+import { toast } from "react-toastify";
+import { apiFetch } from "../../../../services/api";
 
-const RichTextUpdate = ({ id }) => {
-  const [testData, setTestData] = useState({
-    remarks: "",
-    image_url: "",
-  });
-  const [content, setContent] = useState("");
+const MODULES = {
+  toolbar: [
+    ["bold", "italic", "underline", "strike", "blockquote"],
+    [{ list: "ordered" }, { list: "bullet" }],
+    ["clean"],
+  ],
+};
+
+const FORMATS = [
+  "bold",
+  "italic",
+  "underline",
+  "strike",
+  "blockquote",
+  "list",
+  "bullet",
+];
+
+const RichTextUpdate = ({ id, initialTest }) => {
+  const [content, setContent] = useState(initialTest?.remarks || "");
   const [image, setImage] = useState(null);
-  const [imageUrl, setImageUrl] = useState(null);
-
+  const [imageUrl, setImageUrl] = useState(initialTest?.image_url || "");
   const navigate = useNavigate();
 
-  const modules = {
-    toolbar: [
-      ["bold", "italic", "underline", "strike", "blockquote"],
-      [{ list: "ordered" }, { list: "bullet" }],
-      ["clean"],
-    ],
-  };
+  useEffect(() => {
+    if (initialTest) {
+      setContent(initialTest.remarks || "");
+      setImageUrl(initialTest.image_url || "");
+      return;
+    }
+    let active = true;
+    apiFetch(`/test/${id}`).then((result) => {
+      if (active && result?.status === "success" && result?.data) {
+        setContent(result.data.remarks || "");
+        setImageUrl(result.data.image_url || "");
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [id, initialTest]);
 
   const selectFile = (e) => {
-    setImage(e.target.files[0]);
-    setImageUrl(URL.createObjectURL(e.target.files[0]));
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setImage(file);
+    setImageUrl(URL.createObjectURL(file));
   };
 
-  const formats = [
-    "bold",
-    "italic",
-    "underline",
-    "strike",
-    "blockquote",
-    "list",
-    "bullet",
-  ];
-
-  useEffect(() => {
-    fetch(`https://hms-server-uniceh.vercel.app/api/v1/test/${id}`, {
-      method: "GET",
-      headers: {
-        Authorization: `Bearer ${localStorage.getItem("LoginToken")}`,
-      },
-    })
-      .then((res) => res.json())
-      .then((result) => {
-        if (result.status === "success") {
-          setTestData({
-            remarks: result.data.remarks,
-            image_url: result.data.image_url,
-          });
-        } else {
-          Swal.fire({
-            icon: "error",
-            title: "Oops...",
-            text: "Something went wrong while fetching the test details!",
-            footer: result.error,
-          });
-        }
-      })
-      .catch((error) => {
-        Swal.fire({
-          icon: "error",
-          title: "Oops...",
-          text: "Something went wrong while fetching the test details!",
-          footer: error.message,
-        });
-      });
-  }, []);
-
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
     Swal.fire({
-      title: "Uploading File",
-      html: "Please wait while we upload the file...",
+      title: "Saving Diagnostic Report...",
       allowOutsideClick: false,
-      onBeforeOpen: () => {
-        Swal.showLoading();
-      },
+      didOpen: () => Swal.showLoading(),
     });
 
     const formData = new FormData();
-    if (imageUrl) formData.append("image", image, image?.name);
-    if (content) formData.append("remarks", content);
+    if (image) formData.append("image", image, image.name);
+    formData.append("remarks", content);
 
-    fetch(`https://hms-server-uniceh.vercel.app/api/v1/test/upload-image/${id}`, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${localStorage.getItem("LoginToken")}`,
-      },
-      body: formData,
-    })
-      .then((res) => res.json())
-      .then((result) => {
-        if (result.status === "success") {
-          Swal.fire({
-            icon: "success",
-            title: result.message,
-          }).then(() => {
-            navigate(`/testDetails/${id}`);
-          });
-        } else {
-          Swal.fire({
-            icon: "error",
-            title: "Oops...",
-            text: "Something went wrong while uploading the file!",
-            footer: result.error,
-          });
-        }
-      })
-      .catch((error) => {
-        Swal.fire({
-          icon: "error",
-          title: "Oops...",
-          text: "Something went wrong while uploading the file!",
-          footer: error.message,
-        });
+    try {
+      const result = await apiFetch(`/test/upload-image/${id}`, {
+        method: "POST",
+        body: formData,
       });
-    window.URL.revokeObjectURL(imageUrl);
+      Swal.close();
+      if (result.status === "success") {
+        toast.success(result.message);
+        navigate(`/testDetails/${id}`);
+      } else {
+        toast.error(result.error || "Failed to update report.");
+      }
+    } catch (err) {
+      Swal.close();
+      toast.error(err.message || "Failed to update report.");
+    }
   };
 
-  console.log(testData.remarks);
-
   return (
-    <div>
-      <ReactQuill
-        value={content}
-        onChange={setContent}
-        modules={modules}
-        formats={formats}
-      />
-      {imageUrl ? (
-        <div className="mt-4 relative">
-          <p className="text-xs mb-2">
-            *** Please note that this image will be placed at the top right of
-            the test result document***
-          </p>
-          <img className="w-64" src={imageUrl} alt="" />
-          <button
-            onClick={() => {
-              URL.revokeObjectURL(imageUrl);
-              setImage(null);
-              setImageUrl(null);
-            }}
-            className="btn btn-xs absolute top-6 left-48 bg-tahiti-red border-0"
+    <div className="space-y-4">
+      <div>
+        <label className="hms-label">Clinical Findings & Impression</label>
+        <ReactQuill
+          value={content}
+          onChange={setContent}
+          modules={MODULES}
+          formats={FORMATS}
+          placeholder="Write diagnostic observations, measurements, and clinical impression..."
+        />
+      </div>
+
+      <div>
+        <label className="hms-label">Diagnostic Scan / Image (Optional)</label>
+        {imageUrl ? (
+          <div className="p-3 rounded-xl border border-slate-200 bg-slate-50 inline-flex flex-col gap-2 max-w-xs">
+            <img
+              className="w-full rounded-lg object-cover max-h-48"
+              src={imageUrl}
+              alt="Scan preview"
+            />
+            <button
+              type="button"
+              onClick={() => {
+                setImage(null);
+                setImageUrl("");
+              }}
+              className="text-xs font-semibold text-rose-600 hover:underline self-end"
+            >
+              Remove Image
+            </button>
+          </div>
+        ) : (
+          <label
+            htmlFor="rich-image-upload"
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-dashed border-slate-300 bg-slate-50 hover:bg-emerald-50 hover:border-emerald-400 text-xs font-semibold text-slate-700 cursor-pointer transition"
           >
-            Remove
-          </button>
-        </div>
-      ) : (
-        <div className="flex mt-4">
-          <p className="font-medium mr-4">Choose File: </p>
-          <label htmlFor="file-upload">
-            <AiOutlineFileImage className="text-2xl cursor-pointer" />
+            <AiOutlineFileImage className="text-xl text-emerald-600" />
+            <span>Attach Radiology / Ultrasound Image</span>
+            <input
+              id="rich-image-upload"
+              type="file"
+              onChange={selectFile}
+              className="hidden"
+              accept="image/*"
+            />
           </label>
-          <input
-            id="file-upload"
-            type="file"
-            onChange={selectFile}
-            className="hidden"
-            accept="image/*"
-          />
-        </div>
-      )}
-      <button
-        onClick={handleSubmit}
-        className="btn btn-sm mt-2 bg-tahiti-primary border-0 "
-      >
-        Confirm
-      </button>
+        )}
+      </div>
+
+      <div className="flex justify-end">
+        <button type="button" onClick={handleSubmit} className="hms-btn-primary">
+          <FaSave className="w-4 h-4" />
+          Save & Publish Report
+        </button>
+      </div>
     </div>
   );
 };

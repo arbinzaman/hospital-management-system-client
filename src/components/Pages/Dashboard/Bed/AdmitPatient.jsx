@@ -1,133 +1,124 @@
-import React, { useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import React, { useEffect, useState } from "react";
+import { useNavigate, useParams } from "react-router-dom";
 import { toast } from "react-toastify";
-import { BsFillArrowLeftCircleFill } from "react-icons/bs";
-import { useEffect } from "react";
+import { FaBed } from "react-icons/fa";
 import Spinner from "../../../Shared/Spinner";
+import PageHeader from "../../../Shared/PageHeader";
+import EmptyState from "../../../Shared/EmptyState";
+import { formatCurrency } from "../../../../utils/formatDate";
+import { apiFetch } from "../../../../services/api";
 
 const AdmitPatient = () => {
   const [loading, setLoading] = useState(true);
-  const [creating, setCreating] = useState(null);
-  const [categories, setCategories] = useState([]);
+  const [creating, setCreating] = useState(false);
+  const [availableBeds, setAvailableBeds] = useState([]);
+  const [patient, setPatient] = useState(null);
 
   const navigate = useNavigate();
-
   const { patientId } = useParams();
 
   useEffect(() => {
-    const fetchCategories = async () => {
-      setLoading(true);
-      const response = await fetch(
-        `https://hms-server-uniceh.vercel.app/api/v1/bed/available`,
-        {
-          method: "GET",
-          headers: {
-            Authorization: `Bearer ${localStorage.getItem("LoginToken")}`,
-          },
+    let active = true;
+    Promise.all([apiFetch("/bed/available"), apiFetch(`/patient/${patientId}`)]).then(
+      ([bedsRes, patRes]) => {
+        if (active) {
+          setAvailableBeds(bedsRes?.data || []);
+          setPatient(patRes?.data || null);
+          setLoading(false);
         }
-      );
-      const data = await response.json();
-      setCategories(data?.data);
-      setLoading(false);
-    };
-    fetchCategories();
-  }, []);
-
-  const handleSubmit = (event) => {
-    event.preventDefault();
-    setCreating(true);
-
-    if (!event.target.category.value) return toast.error("Please select a bed");
-
-    fetch(
-      `https://hms-server-uniceh.vercel.app/api/v1/bed/assign/${event.target.category.value}`,
-      {
-        method: "PATCH",
-        headers: {
-          "content-type": "application/json",
-          Authorization: `Bearer ${localStorage.getItem("LoginToken")}`,
-        },
-        body: JSON.stringify({
-          patient: patientId,
-        }),
       }
-    )
-      .then((res) => res.json())
-      .then((result) => {
-        setCreating(false);
-        if (result.status === "success") {
-          toast.success(result.message);
-          navigate(`/patient/newpatientprofile/${patientId}`);
-        } else {
-          toast.error(result.error);
-        }
-        form.reset();
-      })
-      .catch((error) => {
-        setCreating(false);
-        toast.error(error);
+    );
+    return () => {
+      active = false;
+    };
+  }, [patientId]);
+
+  const handleSubmit = async (event) => {
+    event.preventDefault();
+    const bedId = event.target.bedId.value;
+    if (!bedId) {
+      toast.error("Please select an available bed.");
+      return;
+    }
+
+    setCreating(true);
+    try {
+      const result = await apiFetch(`/bed/assign/${bedId}`, {
+        method: "PATCH",
+        body: JSON.stringify({ patient: patientId }),
       });
+      if (result.status === "success") {
+        toast.success(result.message);
+        navigate(`/patient/newpatientprofile/${patientId}`);
+      } else {
+        toast.error(result.error || "Admission failed");
+      }
+    } catch (err) {
+      toast.error(err.message || "Admission failed");
+    } finally {
+      setCreating(false);
+    }
   };
 
-  if (loading) return <Spinner></Spinner>;
+  if (loading) return <Spinner label="Checking available beds..." />;
 
   return (
-    <div className="p-10">
-      <Link to="/beds">
-        <p className="mb-2 flex gap-2 items-center hover:text-tahiti-primary transition-colors">
-          <BsFillArrowLeftCircleFill className="scale-125"></BsFillArrowLeftCircleFill>
-          Go Back
-        </p>
-      </Link>
-      <div className="py-10 bg-tahiti-white border border-tahiti-cyan rounded-md">
-        <form
-          onSubmit={handleSubmit}
-          action=""
-          class="container flex flex-col mx-auto space-y-12"
-        >
-          <h1 className="text-3xl font-semibold text-tahiti-primary text-center">
-            Admit Patient
-          </h1>
-          <fieldset class="grid grid-cols-2 gap-6 rounded-md justify-items-center">
-            <div className="col-span-full flex w-1/2 sm:col-span-3">
-              <p className="text-xl font-medium w-1/4">Bed: </p>
-              <select
-                type="appointed_to"
-                name="category"
-                id="category"
-                className="select select-sm focus:outline-none w-3/4 bg-tahiti-darkGreen font-bold  text-tahiti-white"
-              >
-                <option disabled selected>
-                  Select
-                </option>
-                {categories.map((doctor) => (
-                  <option
-                    className="font-bold text-tahiti-white"
-                    key={doctor?._id}
-                    value={doctor?._id}
-                  >
-                    {doctor?.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <button
-              type="submit"
-              className="btn btn-ghost btn-sm w-1/4 bg-tahiti-primary col-span-2"
+    <div className="max-w-2xl mx-auto">
+      <PageHeader
+        title="Admit Patient to Bed"
+        subtitle={
+          patient
+            ? `Assigning inpatient bed for ${patient.name} (${patient.serialId})`
+            : "Select an available bed"
+        }
+        backTo={`/patient/newpatientprofile/${patientId}`}
+        backLabel="Back to Patient Profile"
+      />
+
+      {availableBeds.length === 0 ? (
+        <EmptyState
+          title="No Available Beds Right Now"
+          description="All hospital beds are currently occupied. Discharge an inpatient or add a new bed."
+        />
+      ) : (
+        <form onSubmit={handleSubmit} className="hms-card p-5 sm:p-8 space-y-5">
+          <div>
+            <label htmlFor="bedId" className="hms-label">
+              Available Hospital Beds ({availableBeds.length}) *
+            </label>
+            <select
+              id="bedId"
+              name="bedId"
+              required
+              defaultValue=""
+              className="hms-select"
             >
-              {creating ? (
-                <img
-                  src="/assets/loading.png"
-                  className="w-6 mx-8 animate-spin"
-                  alt=""
-                />
-              ) : (
-                "Admit"
-              )}
+              <option value="" disabled>
+                Choose a bed...
+              </option>
+              {availableBeds.map((bed) => (
+                <option key={bed._id} value={bed._id}>
+                  {bed.name} — {bed?.category?.name} ({formatCurrency(bed?.category?.charge)}/day)
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="flex justify-end gap-3 pt-2">
+            <button
+              type="button"
+              onClick={() => navigate(`/patient/newpatientprofile/${patientId}`)}
+              className="hms-btn-outline"
+            >
+              Cancel
             </button>
-          </fieldset>
+            <button type="submit" disabled={creating} className="hms-btn-primary">
+              <FaBed className="w-4 h-4" />
+              {creating ? "Admitting..." : "Confirm Admission"}
+            </button>
+          </div>
         </form>
-      </div>
+      )}
     </div>
   );
 };

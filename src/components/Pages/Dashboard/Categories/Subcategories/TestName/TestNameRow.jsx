@@ -1,75 +1,63 @@
-import React from "react";
-import { useState } from "react";
-import { FaTrash } from "react-icons/fa";
-import { FcEditImage } from "react-icons/fc";
+import React, { useState } from "react";
+import { FaEdit, FaTrash } from "react-icons/fa";
 import { toast } from "react-toastify";
 import Swal from "sweetalert2";
 import { Link } from "react-router-dom";
+import { apiFetch } from "../../../../../../services/api";
 
 const TestNameRow = ({ category, i, refetch, setRefetch }) => {
-  const [delLoading, setDelLoading] = useState(null);
+  const [delLoading, setDelLoading] = useState(false);
+
   const handleDelete = (id) => {
-    setDelLoading(true);
-
-    var myHeaders = new Headers();
-    myHeaders.append(
-      "Authorization",
-      `Bearer ${localStorage.getItem("LoginToken")}`
-    );
-
-    var requestOptions = {
-      method: "DELETE",
-      headers: myHeaders,
-      redirect: "follow",
-    };
-
     Swal.fire({
-      title: `Are you sure?
-              This process cannot be undone!`,
+      title: "Delete Parameter?",
+      text: "This action cannot be undone.",
+      icon: "warning",
       showCancelButton: true,
-      confirmButtonText: "Okay",
-    }).then((results) => {
+      confirmButtonColor: "#ef4444",
+      confirmButtonText: "Delete",
+    }).then(async (results) => {
       if (results.isConfirmed) {
-        fetch(`https://hms-server-uniceh.vercel.app/api/v1/test_name/${id}`, requestOptions)
-          .then((response) => response.json())
-          .then((result) => {
-            setDelLoading(false);
-            if (result.status === "success") toast.success(result.message);
-            else toast.error(result.error);
-            setRefetch(!refetch);
-          })
-          .catch((error) => {
-            toast.error(error);
-            setDelLoading(false);
-          });
+        setDelLoading(true);
+        try {
+          const result = await apiFetch(`/test_name/${id}`, { method: "DELETE" });
+          if (result.status === "success") toast.success(result.message);
+          else toast.error(result.error || "Delete failed");
+          setRefetch(!refetch);
+        } finally {
+          setDelLoading(false);
+        }
       }
-      if (results.isDismissed) setDelLoading(false);
     });
   };
 
   return (
-    <tr>
-      <th className=" py-2">{i + 1}</th>
-      <td className=" py-2">{category?.name}</td>
-      <td className=" py-2">{category?.normalValue}</td>
-      <td className="py-2 text-center">
-        <Link to={`/testName/update/${category?._id}`}>
-            <FcEditImage className="text-lg mx-auto"></FcEditImage>
-        </Link>
+    <tr className="hover:bg-emerald-50/30 transition-colors">
+      <td className="py-3 px-4 text-xs font-semibold text-slate-400">{i + 1}</td>
+      <td className="py-3 px-4 font-semibold text-slate-900 whitespace-nowrap">
+        {category?.name}
       </td>
-      <td className=" py-2">
-        {delLoading ? (
-          <img
-            className="w-4 animate-spin mx-auto"
-            src="/assets/loading.png"
-            alt=""
-          />
-        ) : (
-          <FaTrash
+      <td className="py-3 px-4 font-mono text-xs text-slate-600 whitespace-nowrap">
+        {category?.normalValue || "—"}
+      </td>
+      <td className="py-3 px-4 whitespace-nowrap">
+        <div className="flex items-center justify-end gap-1.5">
+          <Link
+            to={`/testName/update/${category?._id}`}
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-sky-50 text-sky-700 hover:bg-sky-500 hover:text-white transition"
+          >
+            <FaEdit className="w-3.5 h-3.5" />
+            Edit
+          </Link>
+          <button
+            type="button"
+            disabled={delLoading}
             onClick={() => handleDelete(category?._id)}
-            className="text-tahiti-red cursor-pointer mx-auto"
-          ></FaTrash>
-        )}
+            className="inline-flex items-center justify-center w-8 h-8 rounded-lg text-rose-600 hover:bg-rose-50 transition disabled:opacity-40"
+          >
+            <FaTrash className="w-3.5 h-3.5" />
+          </button>
+        </div>
       </td>
     </tr>
   );

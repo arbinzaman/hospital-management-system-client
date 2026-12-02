@@ -1,95 +1,100 @@
 import React, { useState } from "react";
-import { FaFileDownload } from "react-icons/fa";
+import { Link } from "react-router-dom";
+import { FaFileDownload, FaEye } from "react-icons/fa";
 import { saveAs } from "file-saver";
+import { toast } from "react-toastify";
 import formatDate from "../../../../utils/formatDate";
+import StatusBadge from "../../../Shared/StatusBadge";
 
-const PatientReports = ({ reports, qr, normal }) => {
+const PatientReports = ({ reports = [], qr = false }) => {
+  const [downloadingId, setDownloadingId] = useState(null);
+
+  const handleDownload = async (report) => {
+    if (!report?.file_url) return;
+    setDownloadingId(report._id);
+    try {
+      const response = await fetch(report.file_url);
+      const blob = await response.blob();
+      const safeName = (report?.category?.name || "lab-report").replace(/\s+/g, "-");
+      saveAs(blob, `${safeName}-${report.serialId}.pdf`);
+    } catch {
+      toast.error("Unable to download report PDF.");
+    } finally {
+      setDownloadingId(null);
+    }
+  };
+
+  if (!reports.length) {
+    return (
+      <p className="text-sm text-slate-500 text-center py-8">
+        No diagnostic lab reports recorded for this patient yet.
+      </p>
+    );
+  }
+
   return (
-    <div className={`overflow-x-auto ${normal && "hidden lg:block"}`}>
-      <h1 className="text-center text-2xl mt-4 font-semibold">
-        <span>PATIENT</span>{" "}
-        <span className="text-tahiti-lightGreen">REPORTS</span>
-      </h1>
-      {reports?.length ? (
-        <div className="mx-10 my-4">
-          <table className="table w-full text-xs">
-            <tbody>
-              <tr>
-                <th className="bg-tahiti-grey p-2">SI</th>
-                <th className="bg-tahiti-grey p-2">Name</th>
-                <th className="bg-tahiti-grey p-2">Date</th>
-                <th className="bg-tahiti-grey p-2 text-center">Available</th>
-                {qr && <th className="bg-tahiti-grey p-2">File</th>}
-              </tr>
-              {reports?.map((report) => {
-                const [downloading, setDownloading] = useState(null);
-
-                const handleDownload = async (url) => {
-                  setDownloading(true);
-                  const filename = url
-                    .substring(url.lastIndexOf("/") + 1)
-                    .replace("\\", "/");
-                  const fileNameWithoutExtension = filename.substring(
-                    filename.lastIndexOf("/") + 1,
-                    filename.lastIndexOf(".")
-                  );
-                  const file = fileNameWithoutExtension
-                    .split("-")
-                    .slice(2)
-                    .join(" ");
-
-                  const response = await fetch(url, {
-                    method: "GET",
-                    headers: {
-                      "Content-Type": "application/pdf",
-                    },
-                  });
-
-                  const fileBlob = await response.blob();
-                  setDownloading(false);
-
-                  saveAs(fileBlob, file + "-report.pdf");
-                };
-
-                return (
-                  <tr key={report?._id}>
-                    <td className=" p-2">{report?.serialId}</td>
-                    <td className=" p-2">{report?.category?.name}</td>
-                    <td className=" p-2">{formatDate(report?.createdAt)}</td>
-                    <td className="text-center p-2">
-                      {report?.available ? "Available" : "Not Available"}
-                    </td>
-                    {qr && (
-                      <td className=" p-2">
-                        {report?.file_url ? (
-                          downloading ? (
-                            <img
-                              className="animate-spin w-6 "
-                              src="/assets/loading.png"
-                            />
-                          ) : (
-                            <FaFileDownload
-                              className="text-2xl text-tahiti-primary cursor-pointer"
-                              onClick={() => handleDownload(report.file_url)}
-                            />
-                          )
-                        ) : (
-                          <FaFileDownload
-                            title="Not Available Yet"
-                            className="text-2xl opacity-20 cursor-not-allowed"
-                          />
-                        )}
-                      </td>
-                    )}
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      ) : (
-        <p className="text-tahiti-red text-center text-sm">No Reports Found</p>
-      )}
+    <div className="overflow-x-auto">
+      <table className="w-full text-left border-collapse">
+        <thead>
+          <tr className="bg-slate-50 border-b border-slate-100 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+            <th className="py-2.5 px-3">Serial</th>
+            <th className="py-2.5 px-3">Test Name</th>
+            <th className="py-2.5 px-3 hidden sm:table-cell">Date</th>
+            <th className="py-2.5 px-3">Status</th>
+            <th className="py-2.5 px-3 text-right">Action</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-slate-100 text-xs sm:text-sm">
+          {reports.map((report) => (
+            <tr key={report._id} className="hover:bg-slate-50/70">
+              <td className="py-3 px-3 font-mono text-xs font-semibold text-slate-600">
+                #{report.serialId}
+              </td>
+              <td className="py-3 px-3 font-semibold text-slate-800">
+                {report?.category?.name || "Diagnostic Test"}
+              </td>
+              <td className="py-3 px-3 text-xs text-slate-500 hidden sm:table-cell whitespace-nowrap">
+                {formatDate(report.createdAt)}
+              </td>
+              <td className="py-3 px-3 whitespace-nowrap">
+                <StatusBadge
+                  variant={report.available ? "success" : "warning"}
+                  dot
+                >
+                  {report.available ? "Ready" : "Pending"}
+                </StatusBadge>
+              </td>
+              <td className="py-3 px-3 text-right whitespace-nowrap">
+                {qr ? (
+                  report.file_url ? (
+                    <button
+                      type="button"
+                      disabled={downloadingId === report._id}
+                      onClick={() => handleDownload(report)}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-500 hover:text-white text-xs font-semibold transition"
+                    >
+                      <FaFileDownload className="w-3.5 h-3.5" />
+                      {downloadingId === report._id ? "..." : "PDF"}
+                    </button>
+                  ) : (
+                    <span className="text-xs text-slate-400">
+                      {report.available ? "Ready at Desk" : "In Lab"}
+                    </span>
+                  )
+                ) : (
+                  <Link
+                    to={`/testDetails/${report._id}`}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-500 hover:text-white text-xs font-semibold transition"
+                  >
+                    <FaEye className="w-3.5 h-3.5" />
+                    View
+                  </Link>
+                )}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </div>
   );
 };

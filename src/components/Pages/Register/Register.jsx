@@ -1,272 +1,251 @@
 import React, { useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { toast } from "react-toastify";
+import { FiUserPlus } from "react-icons/fi";
+import PageHeader from "../../Shared/PageHeader";
+import { apiFetch } from "../../../services/api";
 
 const Register = () => {
   const [error, setError] = useState("");
-  const [loading, setLoading] = useState(null);
-  const [errors, setErrors] = useState({
-    digit: "",
-    lower: "",
-    upper: "",
-    length: "",
-    char: "",
+  const [loading, setLoading] = useState(false);
+  const [passwordChecks, setPasswordChecks] = useState({
+    length: false,
+    upper: false,
+    lower: false,
+    digit: false,
+    char: false,
   });
+  const [touchedPassword, setTouchedPassword] = useState(false);
+  const navigate = useNavigate();
 
-  const handleNewPasswordChange = (event) => {
-    const newPasswordValue = event.target.value;
-
-    // Check if the new password matches each regex validation
-    const digitRegex = /\d/;
-    const lowerRegex = /[a-z]/;
-    const upperRegex = /[A-Z]/;
-    const lengthRegex = /^.{8,}$/;
-    const charRegex = /[ `!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?~]/;
-    let newPasswordErrors = { ...errors };
-
-    newPasswordErrors.digit = digitRegex.test(newPasswordValue)
-      ? ""
-      : "Password must contain at least one digit.";
-    newPasswordErrors.lower = lowerRegex.test(newPasswordValue)
-      ? ""
-      : "Password must contain at least one lowercase letter.";
-    newPasswordErrors.upper = upperRegex.test(newPasswordValue)
-      ? ""
-      : "Password must contain at least one uppercase letter.";
-    newPasswordErrors.length = lengthRegex.test(newPasswordValue)
-      ? ""
-      : "Password must be at least 8 characters long.";
-    newPasswordErrors.char = charRegex.test(newPasswordValue)
-      ? ""
-      : "Password must contain at least one special character.";
-
-    setErrors(newPasswordErrors);
+  const handlePasswordChange = (event) => {
+    const val = event.target.value;
+    setTouchedPassword(true);
+    setPasswordChecks({
+      length: /^.{8,}$/.test(val),
+      upper: /[A-Z]/.test(val),
+      lower: /[a-z]/.test(val),
+      digit: /\d/.test(val),
+      char: /[ `!@#$%^&*()_+\-=[\]{};':"\\|,.<>/?~]/.test(val),
+    });
   };
-  // For Error Functionality
-  // const [loginResult, setLoginResult] = useState({});
 
-  const handleSubmit = (event) => {
-    setLoading(true);
-    setError("");
-    // Getting From Data
+  const handleSubmit = async (event) => {
     event.preventDefault();
+    setError("");
     const form = event.target;
-    const firstName = form.firstName.value;
-    const lastName = form.lastName.value;
-    const phone = form.phone.value;
+    const firstName = form.firstName.value.trim();
+    const lastName = form.lastName.value.trim();
+    const email = form.email.value.trim();
+    const phone = form.phone.value.trim();
     const role = form.role.value;
-    const email = form.email.value;
+    const specialty = form.specialty.value.trim();
     const password = form.password.value;
     const confirmPassword = form.confirmPassword.value;
-    if (password !== confirmPassword) {
-      setError("Password didn't match");
+
+    if (!firstName || !lastName || !email || !phone || !role) {
+      setError("Please fill in all required fields.");
       return;
     }
-    const signUpData = {
-      firstName: firstName,
-      lastName: lastName,
-      phone: phone,
-      role: role,
-      email: email,
-      password: password,
-    };
+    if (password !== confirmPassword) {
+      setError("Passwords do not match.");
+      return;
+    }
+    const allPassed = Object.values(passwordChecks).every(Boolean);
+    if (!allPassed) {
+      setError("Please use a strong password meeting all security requirements.");
+      return;
+    }
 
-    // login send to backend
-    fetch("https://hms-server-uniceh.vercel.app/api/v1/user/signup", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${localStorage.getItem("LoginToken")}`,
-        "content-type": "application/json",
-      },
-      body: JSON.stringify(signUpData),
-    })
-      .then((res) => res.json())
-      .then((result) => {
-        setLoading(false);
-        if (result?.status === "success") {
-          toast.success(result?.message);
-          form.reset();
-        } else {
-          toast.error(result.error);
-        }
-      })
-      .catch((error) => {
-        setError(error.message);
-        setLoading(false);
+    setLoading(true);
+    try {
+      const result = await apiFetch("/user/signup", {
+        method: "POST",
+        body: JSON.stringify({
+          firstName,
+          lastName,
+          email,
+          phone,
+          role,
+          specialty,
+          password,
+        }),
       });
+      if (result?.status === "success") {
+        toast.success(result.message);
+        navigate("/alluser");
+      } else {
+        setError(result?.error || "Registration failed.");
+      }
+    } catch (err) {
+      setError(err.message || "Registration failed.");
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
-    <div className="p-10 px-32">
-      <section className="p-4 flex flex-col items-center bg-tahiti-white shadow-xl rounded-xl">
-        <div className=" text-center">
-          <h1 className="my-3 text-4xl font-bold pb-2">
-            <span className="text-tahiti-primary">UNIECH</span>
-            <span className="text-tahiti-dark"> HMS</span>{" "}
-          </h1>
-          <p className="text-xl font-semibold">
-            {" "}
-            <span className="text-tahiti-dark">Register </span>{" "}
-            <span className="text-tahiti-primary">New User</span>{" "}
-          </p>
-        </div>
-        <form
-          onSubmit={handleSubmit}
-          className="container flex items-center flex-col space-y-12 p px-20"
-        >
-          <fieldset className="grid gap-6 p-6 pb-0 rounded-md  ">
-            <div className="grid grid-cols-6 gap-4 col-span-full lg:col-span-3  ">
-              <div className="col-span-full sm:col-span-3">
-                <label
-                  for="firstName"
-                  className="text-stext-md font-semibold text-tahiti-lightGreen"
-                >
-                  First name
-                </label>
-                <input
-                  name="firstName"
-                  type="text"
-                  placeholder=""
-                  className="w-full focus:outline-none"
-                />
-                <hr className="text-tahiti-lightGreen" />
-              </div>
-              <div className="col-span-full sm:col-span-3">
-                <label
-                  for="lastName"
-                  className="text-md font-semibold text-tahiti-lightGreen"
-                >
-                  Last name
-                </label>
-                <input
-                  name="lastName"
-                  type="text"
-                  placeholder=""
-                  className="w-full focus:outline-none"
-                />
-                <hr className="text-tahiti-lightGreen" />
-              </div>
-              <div className="col-span-full sm:col-span-3">
-                <label
-                  for="email"
-                  className="text-md font-semibold text-tahiti-lightGreen"
-                >
-                  Email
-                </label>
-                <input
-                  name="email"
-                  type="email"
-                  placeholder=""
-                  className="w-full focus:outline-none"
-                />
-                <hr className="text-tahiti-lightGreen" />
-              </div>
-              <div className="col-span-full sm:col-span-3">
-                <label
-                  for="phone"
-                  className="text-md font-semibold text-tahiti-lightGreen"
-                >
-                  Phone
-                </label>
-                <input
-                  name="phone"
-                  type="phone"
-                  placeholder=""
-                  className="w-full focus:outline-none"
-                />
-                <hr className="text-tahiti-lightGreen" />
-              </div>
-              <div className="col-span-full sm:col-span-3">
-                <label
-                  for="password"
-                  className="text-md font-semibold text-tahiti-lightGreen"
-                >
-                  Password
-                </label>
-                <input
-                  onChange={handleNewPasswordChange}
-                  name="password"
-                  type="password"
-                  placeholder=""
-                  className="w-full focus:outline-none"
-                />
-                <hr className="text-tahiti-lightGreen" />
-              </div>
-              <div className="col-span-full sm:col-span-3">
-                <label
-                  for="confirmPassword"
-                  className="text-md font-semibold text-tahiti-lightGreen"
-                >
-                  Confirm Password
-                </label>
-                <input
-                  name="confirmPassword"
-                  type="password"
-                  placeholder=""
-                  className="w-full focus:outline-none"
-                />
-                <hr className="text-tahiti-lightGreen" />
-              </div>
-            </div>
-            <div>
-              <select
-                type="role"
-                name="role"
-                id="role"
-                className="select bg-tahiti-primary font-bold text-tahiti-white"
-              >
-                <option disabled selected>
-                  Choose Role
-                </option>
-                <option className="font-bold" value={"admin"}>
-                  Admin
-                </option>
-                <option className="font-bold" value={"doctor"}>
-                  Doctor
-                </option>
-                <option className="font-bold" value={"receptionist"}>
-                  Receptionist
-                </option>
-                <option className="font-bold" value={"labaratorist"}>
-                  Labaratorist
-                </option>
-              </select>
-              <div className="mt-2">
-                {error && <p className="text-tahiti-red">{error}</p>}
-                {errors.digit && (
-                  <p className="text-tahiti-red">{errors.digit}</p>
-                )}
-                {errors.char && (
-                  <p className="text-tahiti-red">{errors.char}</p>
-                )}
-                {errors.lower && (
-                  <p className="text-tahiti-red">{errors.lower}</p>
-                )}
-                {errors.upper && (
-                  <p className="text-tahiti-red">{errors.upper}</p>
-                )}
-                {errors.length && (
-                  <p className="text-tahiti-red">{errors.length}</p>
-                )}
-              </div>
-            </div>
-          </fieldset>
-          <div className="flex justify-center">
-            <button
-              type="submit"
-              className="w-60 py-2 text-sm font-semibold rounded-md bg-tahiti-darkGreen text-tahiti-white "
-            >
-              {loading ? (
-                  <img
-                    className="animate-spin w-6 inline-block"
-                    src="/assets/loading.png"
-                  />
-                ) : (
-                  "Sign Up"
-                )}
-            </button>
+    <div className="max-w-3xl mx-auto">
+      <PageHeader
+        title="Register Staff Member"
+        subtitle="Create a role-scoped user account for doctors, receptionists, lab technologists, or accountants"
+        backTo="/alluser"
+        backLabel="Back to Staff"
+      />
+
+      <form onSubmit={handleSubmit} className="hms-card p-5 sm:p-8 space-y-5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label htmlFor="firstName" className="hms-label">
+              First Name *
+            </label>
+            <input
+              id="firstName"
+              name="firstName"
+              type="text"
+              required
+              placeholder="e.g., Dr. Imran"
+              className="hms-input"
+            />
           </div>
-        </form>
-      </section>
+          <div>
+            <label htmlFor="lastName" className="hms-label">
+              Last Name *
+            </label>
+            <input
+              id="lastName"
+              name="lastName"
+              type="text"
+              required
+              placeholder="e.g., Mahmud"
+              className="hms-input"
+            />
+          </div>
+          <div>
+            <label htmlFor="email" className="hms-label">
+              Email Address *
+            </label>
+            <input
+              id="email"
+              name="email"
+              type="email"
+              required
+              placeholder="staff@uniechhms.demo"
+              className="hms-input"
+            />
+          </div>
+          <div>
+            <label htmlFor="phone" className="hms-label">
+              Phone Number *
+            </label>
+            <input
+              id="phone"
+              name="phone"
+              type="tel"
+              required
+              placeholder="+880 17XX-XXXXXX"
+              className="hms-input"
+            />
+          </div>
+          <div>
+            <label htmlFor="role" className="hms-label">
+              System Role *
+            </label>
+            <select id="role" name="role" required defaultValue="" className="hms-select">
+              <option value="" disabled>
+                Choose Role
+              </option>
+              <option value="admin">Admin</option>
+              <option value="doctor">Doctor</option>
+              <option value="receptionist">Receptionist</option>
+              <option value="labaratorist">Laboratorist</option>
+              <option value="accountant">Accountant</option>
+            </select>
+          </div>
+          <div>
+            <label htmlFor="specialty" className="hms-label">
+              Department / Specialty (Optional)
+            </label>
+            <input
+              id="specialty"
+              name="specialty"
+              type="text"
+              placeholder="e.g., Cardiology (FCPS)"
+              className="hms-input"
+            />
+          </div>
+          <div>
+            <label htmlFor="password" className="hms-label">
+              Password *
+            </label>
+            <input
+              id="password"
+              name="password"
+              type="password"
+              required
+              onChange={handlePasswordChange}
+              placeholder="Min 8 chars, mixed case, number & symbol"
+              className="hms-input"
+            />
+          </div>
+          <div>
+            <label htmlFor="confirmPassword" className="hms-label">
+              Confirm Password *
+            </label>
+            <input
+              id="confirmPassword"
+              name="confirmPassword"
+              type="password"
+              required
+              placeholder="Re-enter password"
+              className="hms-input"
+            />
+          </div>
+        </div>
+
+        {touchedPassword && (
+          <div className="flex flex-wrap gap-2 text-[11px]">
+            {[
+              { ok: passwordChecks.length, label: "8+ chars" },
+              { ok: passwordChecks.upper, label: "Uppercase" },
+              { ok: passwordChecks.lower, label: "Lowercase" },
+              { ok: passwordChecks.digit, label: "Number" },
+              { ok: passwordChecks.char, label: "Symbol" },
+            ].map((rule) => (
+              <span
+                key={rule.label}
+                className={`px-2.5 py-0.5 rounded-full font-semibold ${
+                  rule.ok
+                    ? "bg-emerald-50 text-emerald-700"
+                    : "bg-slate-100 text-slate-500"
+                }`}
+              >
+                {rule.ok ? "✓" : "•"} {rule.label}
+              </span>
+            ))}
+          </div>
+        )}
+
+        {error && (
+          <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs font-medium text-rose-700">
+            {error}
+          </div>
+        )}
+
+        <div className="flex justify-end gap-3 pt-2">
+          <button
+            type="button"
+            onClick={() => navigate("/alluser")}
+            className="hms-btn-outline"
+          >
+            Cancel
+          </button>
+          <button type="submit" disabled={loading} className="hms-btn-primary">
+            <FiUserPlus className="w-4 h-4" />
+            {loading ? "Registering..." : "Create Staff Account"}
+          </button>
+        </div>
+      </form>
     </div>
   );
 };

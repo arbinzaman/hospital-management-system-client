@@ -1,88 +1,79 @@
-import React from "react";
-import { useState } from "react";
-import { FaTrash } from "react-icons/fa";
+import React, { useState } from "react";
+import { FaEdit, FaEye, FaTrash } from "react-icons/fa";
 import { Link } from "react-router-dom";
 import { toast } from "react-toastify";
 import Swal from "sweetalert2";
+import { apiFetch } from "../../../../../services/api";
 
-const ExpCatRox = ({ expense, role, setRefetch, i }) => {
-  const [delLoading, setDelLoading] = useState(null);
+const ExpCatRow = ({ expense, isAdmin, setRefetch, i }) => {
+  const [delLoading, setDelLoading] = useState(false);
 
   const handleDelete = (id) => {
-    setDelLoading(true);
-
-    var myHeaders = new Headers();
-    myHeaders.append(
-      "Authorization",
-      `Bearer ${localStorage.getItem("LoginToken")}`
-    );
-
-    var requestOptions = {
-      method: "DELETE",
-      headers: myHeaders,
-      redirect: "follow",
-    };
-
     Swal.fire({
-      title: `Are you sure?
-              This process can't be undone!`,
+      title: "Delete Expense Category?",
+      text: "This process cannot be undone.",
+      icon: "warning",
       showCancelButton: true,
-      confirmButtonText: "Okay",
-    }).then((results) => {
+      confirmButtonColor: "#ef4444",
+      confirmButtonText: "Delete",
+    }).then(async (results) => {
       if (results.isConfirmed) {
-        fetch(`https://hms-server-uniceh.vercel.app/api/v1/expense/category/${id}`, requestOptions)
-          .then((response) => response.json())
-          .then((result) => {
-            if (result.status === "success") toast.success(result.message);
-            else toast.error(result.error);
-            setRefetch();
-            setDelLoading(false);
-          })
-          .catch((error) => {
-            toast.error(error);
-            setDelLoading(false);
+        setDelLoading(true);
+        try {
+          const result = await apiFetch(`/expense/category/${id}`, {
+            method: "DELETE",
           });
+          if (result.status === "success") toast.success(result.message);
+          else toast.error(result.error || "Delete failed");
+          setRefetch();
+        } finally {
+          setDelLoading(false);
+        }
       }
-      if (results.isDismissed) setDelLoading(false);
     });
   };
 
   return (
-    <tr>
-      <td>{i + 1}</td>
-      <td className="text-center">{expense?.name}</td>
-      <td className="text-center">
-        <button className="btn btn-xs">
-          <Link to={`/expense/category/${expense._id}`}>Details</Link>
-        </button>
+    <tr className="hover:bg-emerald-50/30 transition-colors">
+      <td className="py-3 px-4 text-xs font-semibold text-slate-400">{i + 1}</td>
+      <td className="py-3 px-4 font-bold text-slate-900 whitespace-nowrap">
+        {expense?.name}
       </td>
-      {(role?.includes("super-admin") || role?.includes("admin")) && (
-        <>
-          <td className="text-center">
-            <Link to={`/expense/category/update/${expense?._id}`}>
-              <button className="btn btn-xs bg-tahiti-primary border-none">
-                Update
+      <td className="py-3 px-4 text-xs text-slate-500 hidden md:table-cell max-w-md truncate">
+        {expense?.description || "—"}
+      </td>
+      <td className="py-3 px-4 whitespace-nowrap">
+        <div className="flex items-center justify-end gap-1.5">
+          <Link
+            to={`/expense/category/${expense._id}`}
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-50 text-emerald-700 hover:bg-emerald-500 hover:text-white transition"
+          >
+            <FaEye className="w-3.5 h-3.5" />
+            Details
+          </Link>
+          {isAdmin && (
+            <>
+              <Link
+                to={`/expense/category/update/${expense._id}`}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-sky-50 text-sky-700 hover:bg-sky-500 hover:text-white transition"
+              >
+                <FaEdit className="w-3.5 h-3.5" />
+                Edit
+              </Link>
+              <button
+                type="button"
+                disabled={delLoading}
+                onClick={() => handleDelete(expense._id)}
+                className="inline-flex items-center justify-center w-8 h-8 rounded-lg text-rose-600 hover:bg-rose-50 transition disabled:opacity-40"
+              >
+                <FaTrash className="w-3.5 h-3.5" />
               </button>
-            </Link>
-          </td>
-          <td>
-            {delLoading ? (
-              <img
-                className="w-6 animate-spin mx-auto"
-                src="/assets/loading.png"
-                alt=""
-              />
-            ) : (
-              <FaTrash
-                onClick={() => handleDelete(expense?._id)}
-                className="text-tahiti-red cursor-pointer mx-auto"
-              ></FaTrash>
-            )}
-          </td>
-        </>
-      )}
+            </>
+          )}
+        </div>
+      </td>
     </tr>
   );
 };
 
-export default ExpCatRox;
+export default ExpCatRow;

@@ -1,47 +1,165 @@
-@import url("https://fonts.googleapis.com/css2?family=Poppins:wght@100;200;300;400;500;600;700;800;900&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap");
 
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
-* {
-  font-family: "Poppins", sans-serif;
+@layer base {
+  html,
+  body {
+    font-family: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+    background-color: #f8fafc;
+    color: #0f172a;
+    overflow-x: hidden;
+    -webkit-font-smoothing: antialiased;
+  }
 }
 
-.active {
-  background-color: #00cc99;
+@layer components {
+  /* Sidebar Nav Active State */
+  .hms-nav-link {
+    @apply flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-emerald-100/80 transition-all duration-150 hover:bg-white/10 hover:text-white;
+  }
+
+  .hms-nav-link.active {
+    background: linear-gradient(135deg, #00cc99 0%, #059669 100%);
+    color: #ffffff;
+    box-shadow: 0 4px 12px rgba(0, 204, 153, 0.28);
+  }
+
+  /* Reusable clean inputs */
+  .hms-input {
+    @apply w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-800 placeholder:text-slate-400 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 transition;
+  }
+
+  .hms-select {
+    @apply w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-800 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 transition;
+  }
+
+  .hms-label {
+    @apply block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5;
+  }
+
+  .hms-card {
+    @apply bg-white rounded-2xl border border-slate-200/80 shadow-card;
+  }
+
+  .hms-btn-primary {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-500 hover:bg-emerald-600 active:scale-[0.99] text-white font-semibold text-sm px-4 py-2.5 shadow-sm transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed;
+  }
+
+  .hms-btn-dark {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl bg-tahiti-darkGreen hover:bg-emerald-900 active:scale-[0.99] text-white font-semibold text-sm px-4 py-2.5 shadow-sm transition cursor-pointer disabled:opacity-50;
+  }
+
+  .hms-btn-outline {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-sm px-4 py-2.5 transition cursor-pointer;
+  }
+}
+
+/* Modernized React Calendar */
+.hms-calendar.react-calendar {
+  width: 100% !important;
+  border: none !important;
+  font-family: inherit !important;
+  background: transparent !important;
+}
+
+.hms-calendar .react-calendar__navigation {
+  margin-bottom: 0.75rem;
+}
+
+.hms-calendar .react-calendar__navigation button {
+  border-radius: 0.65rem;
+  font-weight: 600;
+  color: #1e293b;
+  min-width: 36px;
+}
+
+.hms-calendar .react-calendar__navigation button:enabled:hover,
+.hms-calendar .react-calendar__navigation button:enabled:focus {
+  background-color: #ecfdf5 !important;
+  color: #059669 !important;
+}
+
+.hms-calendar .react-calendar__month-view__weekdays {
+  text-transform: uppercase;
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: #64748b;
+}
+
+.hms-calendar .react-calendar__month-view__weekdays abbr {
+  text-decoration: none;
+}
+
+.hms-calendar .react-calendar__tile {
+  border-radius: 0.65rem;
+  padding: 0.65em 0.35em;
+  font-size: 0.85rem;
+  font-weight: 500;
+  transition: all 0.15s ease;
+}
+
+.hms-calendar .react-calendar__tile:enabled:hover {
+  background-color: #d1fae5 !important;
+  color: #065f46 !important;
+}
+
+.hms-calendar .react-calendar__tile--active {
+  background: #1a362d !important;
+  color: #ffffff !important;
 }
 
 .today {
-  background-color: #00cc99; 
-  color: #213d33;
-  font-weight: bold;
-  border-radius: 8px;
-  color: white;
+  background: linear-gradient(135deg, #00cc99 0%, #059669 100%) !important;
+  color: #ffffff !important;
+  font-weight: 700 !important;
+  border-radius: 0.65rem !important;
 }
 
-.today:hover{
-  background-color: white;
-  color: #213d33;
-  border: #213d33;
+/* Rich text Quill polish */
+.ql-toolbar.ql-snow {
+  border-top-left-radius: 0.75rem;
+  border-top-right-radius: 0.75rem;
+  border-color: #e2e8f0 !important;
+  background-color: #f8fafc;
 }
 
+.ql-container.ql-snow {
+  border-bottom-left-radius: 0.75rem;
+  border-bottom-right-radius: 0.75rem;
+  border-color: #e2e8f0 !important;
+  min-height: 200px;
+  font-family: inherit;
+  font-size: 0.925rem;
+}
+
+/* Clean custom scrollbars */
 ::-webkit-scrollbar {
-  width: 10px;
+  width: 7px;
+  height: 7px;
 }
 
-/* Track */
 ::-webkit-scrollbar-track {
-  box-shadow: inset 0 0 2px #1bc5bd;
+  background: #f1f5f9;
 }
 
-/* Handle */
 ::-webkit-scrollbar-thumb {
-  background: #00cc99;
-  border-radius: 10px;
+  background: #94a3b8;
+  border-radius: 9999px;
 }
 
-/* Handle on hover */
 ::-webkit-scrollbar-thumb:hover {
-  background: #213d33;
+  background: #00cc99;
+}
+
+/* Print helpers */
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: #ffffff !important;
+  }
 }

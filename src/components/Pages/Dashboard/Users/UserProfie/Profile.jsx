@@ -1,31 +1,27 @@
 import React from "react";
-import { FaUserAlt } from "react-icons/fa";
-import { Link, NavLink } from "react-router-dom";
+import { NavLink } from "react-router-dom";
+import Avatar from "../../../../Shared/Avatar";
 
 const Profile = ({ userInfo }) => {
-  const total = userInfo?.firstName.length + userInfo?.lastName.length;
+  const fullName = `${userInfo?.firstName || ""} ${userInfo?.lastName || ""}`.trim() || "Staff Member";
 
   return (
-    <NavLink to="/user/profile">
-      <div className="flex items-center pl-2 py-2 rounded-md space-x-4 hover:cursor-pointer hover:border-tahiti-dark hover:bg-tahiti-primary duration-300">
-        {userInfo?.imageURL ? (
-          <img
-            src={userInfo?.imageURL}
-            className="rounded-full w-10 h-10 object-cover border border-tahiti-green"
-            alt=""
-          />
-        ) : (
-          <FaUserAlt className="text-tahiti-white text-3xl" />
-        )}
-
-        <div>
-          <h1 className="text-xl font-semibold text-tahiti-white">
-            {userInfo?.firstName} {total < 15 && userInfo?.lastName}
-          </h1>
-          <h4 className="font-light text-xs text-tahiti-white capitalize">
-            {userInfo?.role}
-          </h4>
-        </div>
+    <NavLink
+      to="/user/profile"
+      className={({ isActive }) =>
+        `flex items-center gap-3 p-2.5 rounded-xl transition ${
+          isActive
+            ? "bg-emerald-500/20 ring-1 ring-emerald-400/40"
+            : "hover:bg-white/10"
+        }`
+      }
+    >
+      <Avatar src={userInfo?.imageURL} name={fullName} size="md" />
+      <div className="min-w-0 flex-1">
+        <p className="text-sm font-bold text-white truncate">{fullName}</p>
+        <p className="text-xs text-emerald-300/90 capitalize truncate">
+          {userInfo?.role || "Staff"}
+        </p>
       </div>
     </NavLink>
   );

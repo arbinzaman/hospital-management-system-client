@@ -1,94 +1,86 @@
-import React from "react";
-import { useEffect } from "react";
-import { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
+import { FaEdit } from "react-icons/fa";
 import Spinner from "../../../Shared/Spinner";
-import { BsFillArrowLeftCircleFill } from "react-icons/bs";
+import PageHeader from "../../../Shared/PageHeader";
 import useUserData from "../../../Hooks/useUserData";
+import formatDate, { formatCurrency } from "../../../../utils/formatDate";
+import { apiFetch } from "../../../../services/api";
 
 const ExpenseDetails = () => {
-  const [expense, setExpense] = useState({});
+  const [expense, setExpense] = useState(null);
   const [loading, setLoading] = useState(true);
-
   const { expenseId } = useParams();
   const { role } = useUserData();
-
-  const formatDate = (dateStr) => {
-    const date = new Date(dateStr);
-    const options = { year: "numeric", month: "short", day: "numeric" };
-    const formattedDate = date
-      .toLocaleDateString("en-US", options)
-      .replace(/ /g, "/");
-    return formattedDate.replace(",", "");
-  };
+  const isAdmin = role === "admin" || role === "super-admin";
 
   useEffect(() => {
-    const fetchExpense = async () => {
-      const response = await fetch(
-        `https://hms-server-uniceh.vercel.app/api/v1/expense/${expenseId}`,
-        {
-          method: "GET",
-          headers: {
-            Authorization: `Bearer ${localStorage.getItem("LoginToken")}`,
-          },
-        }
-      );
-      const data = await response.json();
-      setExpense(data?.data);
-      setLoading(false);
+    let active = true;
+    apiFetch(`/expense/${expenseId}`).then((data) => {
+      if (active) {
+        setExpense(data?.data || null);
+        setLoading(false);
+      }
+    });
+    return () => {
+      active = false;
     };
-    fetchExpense();
-  }, []);
+  }, [expenseId]);
 
   if (loading) return <Spinner />;
+  if (!expense) return null;
 
   return (
-    <div className="p-10">
-      <div class="container flex flex-col mx-auto ">
-        <h1 className="text-3xl font-semibold text-tahiti-primary mb-8">
-          Expense Details
-        </h1>
-        <div className=" flex w-1/2 mb-2">
-          <p className="text-xl font-medium w-2/5">Id: </p>
-          <p className="text-xl font-bold text-tahiti-mainBlue">
-            {expense?.serialId}
-          </p>
+    <div className="max-w-3xl mx-auto">
+      <PageHeader
+        title={`Expense #${expense.serialId}`}
+        subtitle={expense?.category?.name || "Operating Expense"}
+        backTo="/expense/all"
+        backLabel="Back to Expenses"
+        actions={
+          isAdmin && (
+            <Link to={`/expense/update/${expenseId}`} className="hms-btn-primary text-xs">
+              <FaEdit className="w-3.5 h-3.5" />
+              Update Expense
+            </Link>
+          )
+        }
+      />
+
+      <div className="hms-card p-6 space-y-5">
+        <div className="pb-4 border-b border-slate-100 flex items-center justify-between flex-wrap gap-2">
+          <div>
+            <p className="text-xs font-bold uppercase tracking-wider text-slate-400">
+              Category
+            </p>
+            <p className="text-lg font-extrabold text-slate-900 mt-0.5">
+              {expense?.category?.name}
+            </p>
+          </div>
+          <div className="text-right">
+            <p className="text-xs font-bold uppercase tracking-wider text-slate-400">
+              Amount
+            </p>
+            <p className="text-2xl font-extrabold text-rose-600">
+              {formatCurrency(expense.amount)}
+            </p>
+          </div>
         </div>
-        <div className="flex w-1/2 mb-2 items-center">
-          <p className="text-xl font-medium w-2/5">Created: </p>
-          <p className="text-xl font-bold">{formatDate(expense?.createdAt)}</p>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
+          <div>
+            <p className="text-xs font-semibold uppercase text-slate-400">Created Date</p>
+            <p className="font-medium text-slate-700 mt-0.5">{formatDate(expense.createdAt)}</p>
+          </div>
+          <div>
+            <p className="text-xs font-semibold uppercase text-slate-400">Last Updated</p>
+            <p className="font-medium text-slate-700 mt-0.5">{formatDate(expense.updatedAt)}</p>
+          </div>
+          <div className="sm:col-span-2">
+            <p className="text-xs font-semibold uppercase text-slate-400">Description</p>
+            <p className="text-slate-700 mt-0.5">{expense.description || "N/A"}</p>
+          </div>
         </div>
-        <div className="flex w-1/2 mb-2 items-center">
-          <p className="text-xl font-medium w-2/5">Last Updated: </p>
-          <p className="text-xl font-bold">{formatDate(expense?.updatedAt)}</p>
-        </div>
-        <div className=" flex w-1/2 mb-2">
-          <p className="text-xl font-medium w-2/5">Category: </p>
-          <p className="text-xl font-bold">{expense?.category?.name}</p>
-        </div>
-        <div className="flex w-1/2 mb-2 items-center">
-          <p className="text-xl font-medium w-2/5">Amount: </p>
-          <p className="text-xl font-bold">{expense?.amount}</p>
-        </div>
-        <div className=" flex w-1/2 mb-2">
-          <p className="text-xl font-medium w-2/5">Description:</p>
-          <p className="text-xl font-bold">{expense?.description || "N/A"}</p>
-        </div>
-      </div>
-      <div className="flex items-center gap-x-4 mt-10">
-        {(role === "admin" || role === "super-admin") && (
-          <Link to={`/expense/update/${expenseId}`}>
-            <button className="btn btn-sm bg-tahiti-primary border-none">
-              Update
-            </button>
-          </Link>
-        )}
-        <Link to="/expense/all">
-          <p className="flex gap-2  items-center hover:text-tahiti-primary transition-colors">
-            <BsFillArrowLeftCircleFill className="scale-125"></BsFillArrowLeftCircleFill>
-            Go Back
-          </p>
-        </Link>
       </div>
     </div>
   );

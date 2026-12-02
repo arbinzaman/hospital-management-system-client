@@ -1,77 +1,68 @@
 import React from "react";
-import { FaFileDownload } from "react-icons/fa";
-import { saveAs } from "file-saver";
-import { useState } from "react";
+import { Link } from "react-router-dom";
+import { FaReceipt } from "react-icons/fa";
+import formatDate, { formatCurrency } from "../../../../utils/formatDate";
+import StatusBadge from "../../../Shared/StatusBadge";
 
-const PatientPresciption = ({ reports, qr, normal }) => {
-  const [downloading, setDownloading] = useState(null);
+const PatientPresciption = ({ invoices = [], reports, qr = false }) => {
+  const list = invoices.length ? invoices : reports || [];
 
-  const handleDownload = async (url) => {
-    setDownloading(true);
-    const filename = url.substring(url.lastIndexOf("/") + 1).replace("\\", "/");
-    const fileNameWithoutExtension = filename.substring(
-      filename.lastIndexOf("/") + 1,
-      filename.lastIndexOf(".")
+  if (!list.length) {
+    return (
+      <p className="text-sm text-slate-500 text-center py-8">
+        No billing invoices recorded for this patient yet.
+      </p>
     );
-    const file = fileNameWithoutExtension.split("-").slice(2).join(" ");
-
-    const response = await fetch(url, {
-      method: "GET",
-      headers: {
-        "Content-Type": "application/pdf",
-      },
-    });
-
-    const fileBlob = await response.blob();
-    setDownloading(false);
-
-    saveAs(fileBlob, file + "-report.pdf");
-  };  
+  }
 
   return (
-    <div className={`overflow-x-auto ${normal && "hidden lg:block"}`}>
-      <h1 className="text-center text-2xl mt-4 font-semibold">
-        <span>PATIENT</span>{" "}
-        <span className="text-tahiti-lightGreen">INVOICES</span>
-      </h1>
-      {reports?.length ? (
-        <div className="mx-10 my-4">
-          <table className="table w-full text-xs">
-            <tbody>
-              <tr>
-                <th className="bg-tahiti-grey p-2">SI</th>
-                <th className="bg-tahiti-grey p-2">Total</th>
-                <th className="bg-tahiti-grey p-2">Date</th>
-                <th className="bg-tahiti-grey p-2 text-center">Status</th>
+    <div className="overflow-x-auto">
+      <table className="w-full text-left border-collapse">
+        <thead>
+          <tr className="bg-slate-50 border-b border-slate-100 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+            <th className="py-2.5 px-3">Invoice ID</th>
+            <th className="py-2.5 px-3">Total</th>
+            <th className="py-2.5 px-3 hidden sm:table-cell">Date</th>
+            <th className="py-2.5 px-3">Status</th>
+            <th className="py-2.5 px-3 text-right">Receipt</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-slate-100 text-xs sm:text-sm">
+          {list.map((inv) => {
+            const isPaid = inv.paymentCompleted || inv.dueAmount === 0;
+            const linkPath = qr
+              ? `/qr/payment/invoice/${inv._id}`
+              : `/payment/invoice/${inv._id}`;
+            return (
+              <tr key={inv._id} className="hover:bg-slate-50/70">
+                <td className="py-3 px-3 font-mono text-xs font-semibold text-slate-700 whitespace-nowrap">
+                  {inv.serialId}
+                </td>
+                <td className="py-3 px-3 font-bold text-slate-900 whitespace-nowrap">
+                  {formatCurrency(inv.grand_total)}
+                </td>
+                <td className="py-3 px-3 text-xs text-slate-500 hidden sm:table-cell whitespace-nowrap">
+                  {formatDate(inv.createdAt)}
+                </td>
+                <td className="py-3 px-3 whitespace-nowrap">
+                  <StatusBadge variant={isPaid ? "success" : "danger"} dot>
+                    {isPaid ? "Paid" : "Due"}
+                  </StatusBadge>
+                </td>
+                <td className="py-3 px-3 text-right whitespace-nowrap">
+                  <Link
+                    to={linkPath}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-500 hover:text-white text-xs font-semibold transition"
+                  >
+                    <FaReceipt className="w-3.5 h-3.5" />
+                    View
+                  </Link>
+                </td>
               </tr>
-              {reports?.map((report) => {
-                const date = new Date(report?.createdAt);
-                const options = {
-                  year: "numeric",
-                  month: "short",
-                  day: "numeric",
-                };
-                const formattedDate = date
-                  .toLocaleDateString("en-US", options)
-                  .replace(/ /g, "/");
-
-                return (
-                  <tr key={report?._id}>
-                    <td className=" p-2">{report?.serialId}</td>
-                    <td className=" p-2">{report?.grand_total}৳</td>
-                    <td className=" p-2">{formattedDate.replace(",", "")}</td>
-                    <td className="text-center p-2">
-                      {report?.paymentCompleted ? "Paid" : "Unpaid"}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      ) : (
-        <p className="text-tahiti-red text-center text-sm">No Invoices Found</p>
-      )}
+            );
+          })}
+        </tbody>
+      </table>
     </div>
   );
 };

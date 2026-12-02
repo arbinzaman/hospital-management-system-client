@@ -1,97 +1,109 @@
 import React, { useState } from "react";
 import { Link } from "react-router-dom";
-import { FaTrash } from "react-icons/fa";
+import { FaFileInvoiceDollar, FaQrcode, FaTrash } from "react-icons/fa";
 import { toast } from "react-toastify";
 import Swal from "sweetalert2";
-import { FcMoneyTransfer, FcViewDetails } from "react-icons/fc";
+import formatDate from "../../../../utils/formatDate";
+import StatusBadge from "../../../Shared/StatusBadge";
+import { apiFetch } from "../../../../services/api";
 
-const PatientsRow = ({ patient, i, role, setRefetch, pageNumber }) => {
-  const [delLoading, setDelLoading] = useState(null);
-
-  const date = new Date(patient?.createdAt);
-  const options = { year: "numeric", month: "short", day: "numeric" };
-  const formattedDate = date
-    .toLocaleDateString("en-US", options)
-    .replace(/ /g, "/");
+const PatientsRow = ({
+  patient,
+  i,
+  canBill,
+  isAdmin,
+  setRefetch,
+  pageNumber,
+  pageSize = 10,
+}) => {
+  const [delLoading, setDelLoading] = useState(false);
 
   const handleDelete = (id) => {
-    setDelLoading(true);
-
-    var myHeaders = new Headers();
-    myHeaders.append(
-      "Authorization",
-      `Bearer ${localStorage.getItem("LoginToken")}`
-    );
-
-    var requestOptions = {
-      method: "DELETE",
-      headers: myHeaders,
-      redirect: "follow",
-    };
-
     Swal.fire({
-      title: `Are you sure?
-              This process can't be undone!`,
+      title: "Delete Patient Record?",
+      text: "This action cannot be undone.",
+      icon: "warning",
       showCancelButton: true,
-      confirmButtonText: "Okay",
-    }).then((results) => {
+      confirmButtonColor: "#ef4444",
+      confirmButtonText: "Delete",
+    }).then(async (results) => {
       if (results.isConfirmed) {
-        fetch(`https://hms-server-uniceh.vercel.app/api/v1/patient/${id}`, requestOptions)
-          .then((response) => response.json())
-          .then((result) => {
-            if (result.status === "success") toast.success(result.message);
-            else toast.error(result.error);
-            setRefetch();
-            setDelLoading(false);
-          })
-          .catch((error) => {
-            toast.error(error);
-            setDelLoading(false);
-          });
+        setDelLoading(true);
+        try {
+          const result = await apiFetch(`/patient/${id}`, { method: "DELETE" });
+          if (result.status === "success") toast.success(result.message);
+          else toast.error(result.error || "Delete failed");
+          setRefetch();
+        } catch (err) {
+          toast.error(err.message || "Delete failed");
+        } finally {
+          setDelLoading(false);
+        }
       }
-      if (results.isDismissed) setDelLoading(false);
     });
   };
 
   return (
-    <tr>
-      <th className="text-center py-2">{(pageNumber - 1) * 10 + (i + 1)}</th>
-      <td className="text-center py-2">{patient?.serialId}</td>
-      <td className="text-center py-2">{patient?.name}</td>
-      <td className="text-center py-2">{formattedDate.replace(",", "")}</td>
-      <td className="text-center py-2">{patient?.age}</td>
-      <td className="text-center py-2">{patient?.bloodGroup}</td>
-      <td className="text-center py-2">{patient?.gender}</td>
-      <td className="text-center py-2">{patient?.phone}</td>
-      {
-        (role?.includes("receptionist") || role?.includes("admin")) && <td className="text-center py-2">
-        <Link to={`/createinvoice/${patient._id}`}>
-          <FcMoneyTransfer className="mx-auto text-2xl"></FcMoneyTransfer>
-        </Link>
+    <tr className="hover:bg-emerald-50/30 transition-colors">
+      <td className="py-3 px-4 text-xs font-semibold text-slate-400">
+        {(pageNumber - 1) * pageSize + i + 1}
       </td>
-      }
-      <td className="text-center py-2">
-        <Link to={`/patient/newpatientprofile/${patient._id}`}>
-          <FcViewDetails className="text-2xl mx-auto"></FcViewDetails>
-        </Link>
+      <td className="py-3 px-4 font-mono text-xs font-semibold text-slate-700 whitespace-nowrap">
+        {patient?.serialId}
       </td>
-
-      {(role?.includes("super-admin") || role?.includes("admin")) && (
-        <td>
-          {delLoading ? (
-            <img
-              className="w-6 animate-spin mx-auto"
-              src="assets/loading.png"
-              alt=""
-            />
-          ) : (
-            <FaTrash
-              onClick={() => handleDelete(patient?._id)}
-              className="text-tahiti-red cursor-pointer mx-auto"
-            ></FaTrash>
+      <td className="py-3 px-4 whitespace-nowrap">
+        <p className="font-semibold text-slate-900">{patient?.name}</p>
+        <p className="text-xs text-slate-500">{patient?.phone}</p>
+      </td>
+      <td className="py-3 px-4 text-xs text-slate-500 hidden md:table-cell whitespace-nowrap">
+        {formatDate(patient?.createdAt)}
+      </td>
+      <td className="py-3 px-4 text-xs text-slate-700 whitespace-nowrap">
+        {patient?.age}y • {patient?.gender}
+      </td>
+      <td className="py-3 px-4 whitespace-nowrap">
+        <span className="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-bold bg-rose-50 text-rose-700 border border-rose-200/70">
+          {patient?.bloodGroup || "N/A"}
+        </span>
+      </td>
+      <td className="py-3 px-4 whitespace-nowrap">
+        <StatusBadge variant={patient?.admitted ? "info" : "success"} dot>
+          {patient?.admitted ? "Admitted" : "Outpatient"}
+        </StatusBadge>
+      </td>
+      <td className="py-3 px-4 whitespace-nowrap">
+        <div className="flex items-center justify-end gap-1.5">
+          {canBill && (
+            <Link
+              to={`/createinvoice/${patient._id}`}
+              title="Create Invoice"
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-amber-50 text-amber-700 hover:bg-amber-500 hover:text-white transition"
+            >
+              <FaFileInvoiceDollar className="w-3.5 h-3.5" />
+              <span className="hidden xl:inline">Bill</span>
+            </Link>
           )}
-        </td>
-      )}
+          <Link
+            to={`/patient/newpatientprofile/${patient._id}`}
+            title="Patient Profile & QR"
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-50 text-emerald-700 hover:bg-emerald-500 hover:text-white transition"
+          >
+            <FaQrcode className="w-3.5 h-3.5" />
+            <span>Profile</span>
+          </Link>
+          {isAdmin && (
+            <button
+              type="button"
+              disabled={delLoading}
+              onClick={() => handleDelete(patient?._id)}
+              title="Delete Patient"
+              className="inline-flex items-center justify-center w-8 h-8 rounded-lg text-rose-600 hover:bg-rose-50 transition disabled:opacity-40"
+            >
+              <FaTrash className="w-3.5 h-3.5" />
+            </button>
+          )}
+        </div>
+      </td>
     </tr>
   );
 };

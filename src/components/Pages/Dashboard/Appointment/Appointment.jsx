@@ -1,165 +1,173 @@
 import React, { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { toast } from "react-toastify";
+import { FaCalendarCheck } from "react-icons/fa";
 import Spinner from "../../../Shared/Spinner";
+import PageHeader from "../../../Shared/PageHeader";
+import { apiFetch } from "../../../../services/api";
 
 const Appointment = () => {
   const [doctors, setDoctors] = useState([]);
-  const [loading, setLoading] = useState(null);
-  const [apptLoading, setApptLoading] = useState(null);
+  const [patient, setPatient] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
 
   const { id } = useParams();
   const navigate = useNavigate();
 
-  // fetch doctors data from backend
   useEffect(() => {
-    const fetchUserData = async () => {
+    let active = true;
+    const loadData = async () => {
       setLoading(true);
-      const response = await fetch(
-        `https://hms-server-uniceh.vercel.app/api/v1/user/all-doctors`,
-        {
-          method: "GET",
-          headers: {
-            Authorization: `Bearer ${localStorage.getItem("LoginToken")}`,
-          },
+      try {
+        const [docRes, patRes] = await Promise.all([
+          apiFetch("/user/all-doctors?limit=100"),
+          apiFetch(`/patient/${id}`),
+        ]);
+        if (active) {
+          setDoctors(docRes?.data || []);
+          setPatient(patRes?.data || null);
         }
-      );
-      const data = await response.json();
-      setDoctors(data.data);
-      setLoading(false);
+      } finally {
+        if (active) setLoading(false);
+      }
     };
-    fetchUserData();
-  }, []);
+    loadData();
+    return () => {
+      active = false;
+    };
+  }, [id]);
 
-  const handleSubmit = (event) => {
-    // Getting From Data
+  const handleSubmit = async (event) => {
     event.preventDefault();
-    setApptLoading(true);
     const form = event.target;
-    const reason = form.reason.value;
+    const reason = form.reason.value.trim();
     const appointed_to = form.appointed_to.value;
-    const amount = form.amount.value;
-    const paymentCompleted = form.paymentCompleted.value;
+    const amount = Number(form.amount.value);
+    const paymentCompleted = form.paymentCompleted.value === "true";
 
-    const appointmentData = { reason, appointed_to, paymentCompleted, amount };
+    if (!reason || !appointed_to || !amount) {
+      toast.error("Please fill in reason, doctor, and consultation fee.");
+      return;
+    }
 
-    // add appointment to the backend
-    fetch(`https://hms-server-uniceh.vercel.app/api/v1/appointment/add-appointment/${id}`, {
-      method: "POST",
-      headers: {
-        "content-type": "application/json",
-        Authorization: `Bearer ${localStorage.getItem("LoginToken")}`,
-      },
-      body: JSON.stringify(appointmentData),
-    })
-      .then((res) => res.json())
-      .then((result) => {
-        setApptLoading(false);
-        if (result.status === "success") {
-          toast.success(result?.message);
-          navigate("/appointment");
-        } else {
-          toast.error(result.error);
-        }
-        form.reset();
-      })
-      .catch((error) => {
-        toast.error(error);
+    setSubmitting(true);
+    try {
+      const result = await apiFetch(`/appointment/add-appointment/${id}`, {
+        method: "POST",
+        body: JSON.stringify({ reason, appointed_to, paymentCompleted, amount }),
       });
+      if (result.status === "success") {
+        toast.success(result.message);
+        navigate("/appointment");
+      } else {
+        toast.error(result.error || "Could not book appointment.");
+      }
+    } catch (err) {
+      toast.error(err.message || "Booking failed.");
+    } finally {
+      setSubmitting(false);
+    }
   };
 
-  if (loading) return <Spinner></Spinner>;
+  if (loading) return <Spinner label="Loading doctors..." />;
 
   return (
-    <div className="bg-tahiti-white mt-10 mx-32 shadow-lg rounded-md">
-      <h1 className=" text-tahiti-lightGreen font-bold text-center text-3xl">
-        Book Appointment
-      </h1>
-      <form onSubmit={handleSubmit} className="container flex flex-col mx-auto">
-        <fieldset className="lg:px-32 py-10">
-          <div className="grid grid-cols-2 gap-x-12">
-            <div className="mt-5">
-              <label for="reason" className="text-tahiti-darkGreen font-bold">
-                Reason
-              </label>
-              <input
-                id="reason"
-                type="text"
-                placeholder=""
-                className="w-full focus:outline-none"
-              />
-              <hr className="text-tahiti-darkGreen" />
-            </div>
+    <div className="max-w-2xl mx-auto">
+      <PageHeader
+        title="Book Appointment"
+        subtitle={
+          patient
+            ? `Scheduling consultation for ${patient.name} (${patient.serialId})`
+            : "Assign a physician and consultation fee"
+        }
+        backTo={`/patient/newpatientprofile/${id}`}
+        backLabel="Back to Patient Profile"
+      />
 
-            <div className="mt-5">
-              <label for="reason" className="text-tahiti-darkGreen font-bold">
-                Amount
-              </label>
-              <input
-                id="amount"
-                type="number"
-                placeholder=""
-                className="w-full focus:outline-none"
-              />
-              <hr className="text-tahiti-darkGreen" />
-            </div>
+      <form onSubmit={handleSubmit} className="hms-card p-5 sm:p-8 space-y-5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="sm:col-span-2">
+            <label htmlFor="reason" className="hms-label">
+              Chief Complaint / Visit Reason *
+            </label>
+            <input
+              id="reason"
+              name="reason"
+              type="text"
+              required
+              placeholder="e.g., Persistent chest tightness & BP evaluation"
+              className="hms-input"
+            />
           </div>
 
-          <div className="mt-5 grid grid-cols-2 gap-x-12">
+          <div>
+            <label htmlFor="appointed_to" className="hms-label">
+              Assign Doctor *
+            </label>
             <select
-              type="appointed_to"
               name="appointed_to"
               id="appointed_to"
-              className="select select-sm focus:outline-none bg-tahiti-darkGreen font-bold  text-tahiti-white"
+              required
+              defaultValue=""
+              className="hms-select"
             >
-              <option disabled selected>
-                Appointed To
+              <option value="" disabled>
+                Choose Physician
               </option>
               {doctors.map((doctor) => (
-                <option
-                  className="font-bold "
-                  key={doctor?._id}
-                  value={doctor?._id}
-                >
-                  {doctor?.firstName} {doctor?.lastName}
+                <option key={doctor._id} value={doctor._id}>
+                  {doctor.firstName} {doctor.lastName}
+                  {doctor.specialty ? ` (${doctor.specialty})` : ""}
                 </option>
               ))}
             </select>
+          </div>
 
+          <div>
+            <label htmlFor="amount" className="hms-label">
+              Consultation Fee (৳) *
+            </label>
+            <input
+              id="amount"
+              name="amount"
+              type="number"
+              min="0"
+              defaultValue="1000"
+              required
+              className="hms-input"
+            />
+          </div>
+
+          <div className="sm:col-span-2">
+            <label htmlFor="paymentCompleted" className="hms-label">
+              Payment Status *
+            </label>
             <select
-              type="paymentCompleted"
               name="paymentCompleted"
               id="paymentCompleted"
-              className="select select-sm focus:outline-none bg-tahiti-darkGreen font-bold  text-tahiti-white"
+              defaultValue="true"
+              className="hms-select"
             >
-              <option disabled selected>
-                Payment Status
-              </option>
-              <option className="font-bold" value={true}>
-                YES
-              </option>
-              <option className="font-bold" value={false}>
-                NO
-              </option>
+              <option value="true">Paid (Completed)</option>
+              <option value="false">Unpaid (Due at Desk)</option>
             </select>
           </div>
-          <div>
-            <button
-              type="submit"
-              className=" block mx-auto p-2 px-4 mt-10 font-semibold bg-tahiti-primary text-tahiti-white rounded-md hover:bg-tahiti-lightGreen"
-            >
-              {apptLoading ? (
-                <img
-                  src="/assets/loading.png"
-                  className="w-6 mx-20 animate-spin"
-                  alt=""
-                />
-              ) : (
-                "Add Appointment"
-              )}
-            </button>
-          </div>
-        </fieldset>
+        </div>
+
+        <div className="flex justify-end gap-3 pt-2">
+          <button
+            type="button"
+            onClick={() => navigate(-1)}
+            className="hms-btn-outline"
+          >
+            Cancel
+          </button>
+          <button type="submit" disabled={submitting} className="hms-btn-primary">
+            <FaCalendarCheck className="w-4 h-4" />
+            {submitting ? "Booking..." : "Confirm Appointment"}
+          </button>
+        </div>
       </form>
     </div>
   );

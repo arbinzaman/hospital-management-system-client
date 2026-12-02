@@ -1,78 +1,81 @@
 import React, { useState } from "react";
 import { Link } from "react-router-dom";
-import { FaTrash } from "react-icons/fa";
+import { FaEye, FaTrash } from "react-icons/fa";
 import Swal from "sweetalert2";
 import { toast } from "react-toastify";
+import StatusBadge from "../../../Shared/StatusBadge";
+import { formatCurrency } from "../../../../utils/formatDate";
+import { apiFetch } from "../../../../services/api";
 
-const PcRow = ({ invoice, i, role, refetch, setRefetch }) => {
-  const [delLoading, setDelLoading] = useState(null);
+const PcRow = ({ pc, isAdmin, setRefetch }) => {
+  const [delLoading, setDelLoading] = useState(false);
+
   const handleDelete = (id) => {
-    setDelLoading(true);
-
-    var myHeaders = new Headers();
-    myHeaders.append(
-      "Authorization",
-      `Bearer ${localStorage.getItem("LoginToken")}`
-    );
-
-    var requestOptions = {
-      method: "DELETE",
-      headers: myHeaders,
-      redirect: "follow",
-    };
-
     Swal.fire({
-      title: `Are you sure?
-              This process can't be undone!`,
+      title: "Delete Referral Partner?",
+      text: "This action cannot be undone.",
+      icon: "warning",
       showCancelButton: true,
-      confirmButtonText: "Okay",
-    }).then((results) => {
+      confirmButtonColor: "#ef4444",
+      confirmButtonText: "Delete",
+    }).then(async (results) => {
       if (results.isConfirmed) {
-        fetch(`https://hms-server-uniceh.vercel.app/api/v1/pc/${id}`, requestOptions)
-          .then((response) => response.json())
-          .then((result) => {
-            if (result.status === "success") toast.success(result.message);
-            else toast.error(result.error);
-            setRefetch(!refetch);
-            setDelLoading(false);
-          })
-          .catch((error) => {
-            toast.error(error);
-            setDelLoading(false);
-          });
+        setDelLoading(true);
+        try {
+          const result = await apiFetch(`/pc/${id}`, { method: "DELETE" });
+          if (result.status === "success") toast.success(result.message);
+          else toast.error(result.error || "Delete failed");
+          setRefetch();
+        } finally {
+          setDelLoading(false);
+        }
       }
-      if (results.isDismissed) setDelLoading(false);
     });
   };
 
   return (
-    <tr key={invoice?._id}>
-      <th className="text-center py-2">{invoice?.serialId}</th>
-      <td className="text-center py-2">{invoice?.name}</td>
-      <td className="text-center py-2">{invoice?.phone}</td>
-      <td className="text-center py-2">{invoice?.location}</td>
-      <td className="text-center py-2">
-        <button className="btn btn-xs">
-          <Link to={`/pc/details/${invoice._id}`}>Details</Link>
-        </button>
+    <tr className="hover:bg-emerald-50/30 transition-colors">
+      <td className="py-3 px-4 font-mono text-xs font-semibold text-slate-500">
+        #{pc?.serialId}
       </td>
-
-      {(role?.includes("super-admin") || role?.includes("admin")) && (
-        <td className="py-2">
-          {delLoading ? (
-            <img
-              className="w-6 animate-spin mx-auto"
-              src="/assets/loading.png"
-              alt=""
-            />
-          ) : (
-            <FaTrash
-              onClick={() => handleDelete(invoice?._id)}
-              className="text-tahiti-red cursor-pointer mx-auto"
-            ></FaTrash>
+      <td className="py-3 px-4 whitespace-nowrap">
+        <p className="font-bold text-slate-900">{pc?.name}</p>
+        <p className="text-xs text-slate-500">{pc?.organization || "Independent"}</p>
+      </td>
+      <td className="py-3 px-4 text-xs text-slate-600 hidden sm:table-cell whitespace-nowrap">
+        {pc?.phone}
+      </td>
+      <td className="py-3 px-4 text-xs text-slate-600 hidden md:table-cell whitespace-nowrap">
+        {pc?.location}
+      </td>
+      <td className="py-3 px-4 whitespace-nowrap">
+        <StatusBadge variant={pc?.unpaidCommission > 0 ? "warning" : "success"}>
+          {pc?.unpaidCommission > 0
+            ? `${formatCurrency(pc.unpaidCommission)} Due`
+            : "Settled"}
+        </StatusBadge>
+      </td>
+      <td className="py-3 px-4 whitespace-nowrap">
+        <div className="flex items-center justify-end gap-1.5">
+          <Link
+            to={`/pc/details/${pc._id}`}
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-50 text-emerald-700 hover:bg-emerald-500 hover:text-white transition"
+          >
+            <FaEye className="w-3.5 h-3.5" />
+            Details
+          </Link>
+          {isAdmin && (
+            <button
+              type="button"
+              disabled={delLoading}
+              onClick={() => handleDelete(pc._id)}
+              className="inline-flex items-center justify-center w-8 h-8 rounded-lg text-rose-600 hover:bg-rose-50 transition disabled:opacity-40"
+            >
+              <FaTrash className="w-3.5 h-3.5" />
+            </button>
           )}
-        </td>
-      )}
+        </div>
+      </td>
     </tr>
   );
 };

@@ -1,126 +1,123 @@
 import React, { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import { toast } from "react-toastify";
-import { BsFillArrowLeftCircleFill } from "react-icons/bs";
+import { FiPlus } from "react-icons/fi";
+import PageHeader from "../../../Shared/PageHeader";
+import { apiFetch } from "../../../../services/api";
 
 const RegisterPc = () => {
-  const [loading, setLoading] = useState(null);
+  const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
 
-  const handleSubmit = (event) => {
-    setLoading(true);
-
+  const handleSubmit = async (event) => {
     event.preventDefault();
     const form = event.target;
-    const name = form.name.value;
-    const phone = form.phone.value;
-    const location = form.location.value;
-    const organization = form.organization.value;
-
-    const createInvoiceCategoryData = {
-      name, phone, location, organization
+    const payload = {
+      name: form.name.value.trim(),
+      phone: form.phone.value.trim(),
+      location: form.location.value.trim(),
+      organization: form.organization.value.trim(),
     };
+    if (!payload.name || !payload.phone || !payload.location) {
+      return toast.error("Name, phone, and location are required.");
+    }
 
-    // return console.log(createInvoiceCategoryData);
-    fetch(`https://hms-server-uniceh.vercel.app/api/v1/pc/register`, {
-      method: "POST",
-      headers: {
-        "content-type": "application/json",
-        Authorization: `Bearer ${localStorage.getItem("LoginToken")}`,
-      },
-      body: JSON.stringify(createInvoiceCategoryData),
-    })
-      .then((res) => res.json())
-      .then((result) => {
-        setLoading(false);
-        if (result.status === "success") {
-          toast.success(result.message);
-          navigate(`/pc`);
-        } else {
-          toast.error(result.error);
-        }
-      })
-      .catch((error) => {
-        form.reset();
-        setLoading(false);
-        toast.error(error);
+    setLoading(true);
+    try {
+      const result = await apiFetch("/pc/register", {
+        method: "POST",
+        body: JSON.stringify(payload),
       });
+      if (result.status === "success") {
+        toast.success(result.message);
+        navigate("/pc");
+      } else {
+        toast.error(result.error || "Registration failed");
+      }
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
-    <>
-      <Link to={`/pc`}>
-        <p className="m-5 ml-20 flex gap-2 items-center hover:text-tahiti-primary transition-colors">
-          <BsFillArrowLeftCircleFill className="scale-125"></BsFillArrowLeftCircleFill>
-          Go Back
-        </p>
-      </Link>
-      <div className="mx-20 p-10 bg-tahiti-white border border-tahiti-cyan rounded-md">
-        <form
-          onSubmit={handleSubmit}
-          action=""
-          class="container flex flex-col mx-auto space-y-12"
-        >
-          <h1 className="text-3xl font-semibold text-tahiti-primary text-center">
-            Register PC
-          </h1>
-          <fieldset class="grid grid-cols-2 gap-6 rounded-md justify-items-center">
-            <div className="col-span-full flex w-1/2 sm:col-span-3">
-              <p className="text-xl font-medium w-1/4">Name: </p>
-              <input
-                id="name"
-                type="text"
-                className="w-3/4 rounded-md border p-1 "
-              />
-            </div>
-            <div className="col-span-full flex w-1/2 sm:col-span-3">
-              <div class="w-1/4">
-                <p className="text-xl font-medium">Phone: </p>
-              </div>
-              <input
-                id="phone"
-                type="text"
-                className="w-3/4 rounded-md border p-1 "
-              />
-            </div>
-            <div className="col-span-full flex w-1/2 sm:col-span-3">
-              <div class="w-1/4">
-                <p className="text-xl font-medium">Location: </p>
-              </div>
-              <input
-                id="location"
-                type="text"
-                className="w-3/4 rounded-md border p-1 "
-              />
-            </div>
-            <div className="col-span-full flex w-1/2 sm:col-span-3">
-              <div class="w-1/4">
-                <p className="text-xl font-medium">Organization: </p>
-              </div>
-              <input
-                id="organization"
-                type="text"
-                className="w-3/4 rounded-md border p-1 "
-              />
-            </div>
-            <button
-              type="submit"
-              className="btn btn-ghost btn-sm w-1/4 bg-tahiti-primary col-span-2"
-            >
-              {loading ? (
-                <img
-                  src="/assets/loading.png"
-                  className="w-6 mx-8 animate-spin"
-                  alt=""
-                />
-              ) : (
-                "Submit"
-              )}
-            </button>
-          </fieldset>
-        </form>
-      </div>
-    </>
+    <div className="max-w-2xl mx-auto">
+      <PageHeader
+        title="Register Referral Partner (PC)"
+        subtitle="Add a partner clinic, physician, or referral agent"
+        backTo="/pc"
+        backLabel="Back to Referral Partners"
+      />
+
+      <form onSubmit={handleSubmit} className="hms-card p-5 sm:p-8 space-y-5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="sm:col-span-2">
+            <label htmlFor="name" className="hms-label">
+              Partner Name *
+            </label>
+            <input
+              id="name"
+              name="name"
+              type="text"
+              required
+              placeholder="e.g., Dhanmondi Health Chamber"
+              className="hms-input"
+            />
+          </div>
+          <div>
+            <label htmlFor="phone" className="hms-label">
+              Phone Number *
+            </label>
+            <input
+              id="phone"
+              name="phone"
+              type="tel"
+              required
+              placeholder="+880 17XX-XXXXXX"
+              className="hms-input"
+            />
+          </div>
+          <div>
+            <label htmlFor="location" className="hms-label">
+              Location *
+            </label>
+            <input
+              id="location"
+              name="location"
+              type="text"
+              required
+              placeholder="Area, City"
+              className="hms-input"
+            />
+          </div>
+          <div className="sm:col-span-2">
+            <label htmlFor="organization" className="hms-label">
+              Organization / Clinic (Optional)
+            </label>
+            <input
+              id="organization"
+              name="organization"
+              type="text"
+              placeholder="Medical Network / Clinic Name"
+              className="hms-input"
+            />
+          </div>
+        </div>
+
+        <div className="flex justify-end gap-3 pt-2">
+          <button
+            type="button"
+            onClick={() => navigate("/pc")}
+            className="hms-btn-outline"
+          >
+            Cancel
+          </button>
+          <button type="submit" disabled={loading} className="hms-btn-primary">
+            <FiPlus className="w-4 h-4" />
+            {loading ? "Registering..." : "Register Partner"}
+          </button>
+        </div>
+      </form>
+    </div>
   );
 };
 

@@ -1,166 +1,143 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { toast } from "react-toastify";
-import { BsFillArrowLeftCircleFill } from "react-icons/bs";
-import { useEffect } from "react";
+import { FiPlus } from "react-icons/fi";
 import Spinner from "../../../Shared/Spinner";
+import PageHeader from "../../../Shared/PageHeader";
+import EmptyState from "../../../Shared/EmptyState";
+import { formatCurrency } from "../../../../utils/formatDate";
+import { apiFetch } from "../../../../services/api";
 
 const CreateBed = () => {
   const [loading, setLoading] = useState(true);
-  const [creating, setCreating] = useState(null);
+  const [creating, setCreating] = useState(false);
   const [categories, setCategories] = useState([]);
-
   const navigate = useNavigate();
 
   useEffect(() => {
-    const fetchCategories = async () => {
-      setLoading(true);
-      const response = await fetch(
-        `https://hms-server-uniceh.vercel.app/api/v1/bed/category`,
-        {
-          method: "GET",
-          headers: {
-            Authorization: `Bearer ${localStorage.getItem("LoginToken")}`,
-          },
-        }
-      );
-      const data = await response.json();
-      setCategories(data?.data);
-      setLoading(false);
+    let active = true;
+    apiFetch("/bed/category").then((data) => {
+      if (active) {
+        setCategories(data?.data || []);
+        setLoading(false);
+      }
+    });
+    return () => {
+      active = false;
     };
-    fetchCategories();
   }, []);
 
-  const handleSubmit = (event) => {
-    setCreating(true);
+  const handleSubmit = async (event) => {
     event.preventDefault();
     const form = event.target;
     const category = form.category.value;
-    const name = form.name.value;
-    const description = form.description.value;
+    const name = form.name.value.trim();
+    const description = form.description.value.trim();
 
-    const createInvoiceCategoryData = {
-      category,
-      name,
-      description,
-    };
+    if (!category || !name) {
+      return toast.error("Please select a category and enter bed name.");
+    }
 
-    fetch(`https://hms-server-uniceh.vercel.app/api/v1/bed/create`, {
-      method: "POST",
-      headers: {
-        "content-type": "application/json",
-        Authorization: `Bearer ${localStorage.getItem("LoginToken")}`,
-      },
-      body: JSON.stringify(createInvoiceCategoryData),
-    })
-      .then((res) => res.json())
-      .then((result) => {
-        setCreating(false);
-        if (result.status === "success") {
-          toast.success(result.message);
-          navigate("/beds");
-        } else {
-          toast.error(result.error);
-        }
-        form.reset();
-      })
-      .catch((error) => {
-        setCreating(false);
-        toast.error(error);
+    setCreating(true);
+    try {
+      const result = await apiFetch("/bed/create", {
+        method: "POST",
+        body: JSON.stringify({ category, name, description }),
       });
+      if (result.status === "success") {
+        toast.success(result.message);
+        navigate("/beds");
+      } else {
+        toast.error(result.error || "Failed to create bed");
+      }
+    } finally {
+      setCreating(false);
+    }
   };
 
-  if (loading) return <Spinner></Spinner>;
+  if (loading) return <Spinner />;
 
-  if (!categories.length)
+  if (!categories.length) {
     return (
-      <>
-        <h2 className="text-tahiti-red text-center mt-60 text-3xl">
-          No Categories Found for Bed
-        </h2>
-        <Link to="/bed/createbedcategory">
-          <button className=" lg:my-5 font-semibold p-1 rounded-md btn-ghost block mx-auto bg-tahiti-darkGreen text-tahiti-white px-4">
-            Add New Category
-          </button>
-        </Link>
-      </>
+      <EmptyState
+        title="No Bed Categories Found"
+        description="Please create at least one bed category (e.g., ICU, Private Cabin) before adding beds."
+        action={
+          <Link to="/bed/createbedcategory" className="hms-btn-primary">
+            Add Bed Category
+          </Link>
+        }
+      />
     );
+  }
 
   return (
-    <div className="p-10">
-      <Link to="/beds">
-        <p className="mb-2 flex gap-2 items-center hover:text-tahiti-primary transition-colors">
-          <BsFillArrowLeftCircleFill className="scale-125"></BsFillArrowLeftCircleFill>
-          Go Back
-        </p>
-      </Link>
-      <div className="py-10 bg-tahiti-white border border-tahiti-cyan rounded-md">
-        <form
-          onSubmit={handleSubmit}
-          action=""
-          class="container flex flex-col mx-auto space-y-12"
-        >
-          <h1 className="text-3xl font-semibold text-tahiti-primary text-center">
-            Add New Bed
-          </h1>
-          <fieldset class="grid grid-cols-2 gap-6 rounded-md justify-items-center">
-            <div className="col-span-full flex w-1/2 sm:col-span-3">
-              <p className="text-xl font-medium w-1/4">Category: </p>
-              <select
-                type="appointed_to"
-                name="category"
-                id="category"
-                className="select select-sm focus:outline-none w-3/4 bg-tahiti-darkGreen font-bold  text-tahiti-white"
-              >
-                <option disabled selected>
-                  Select
-                </option>
-                {categories.map((doctor) => (
-                  <option
-                    className="font-bold text-tahiti-white"
-                    key={doctor?._id}
-                    value={doctor?._id}
-                  >
-                    {doctor?.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="col-span-full flex w-1/2 sm:col-span-3">
-              <p className="text-xl font-medium w-1/4">Name: </p>
-              <input
-                name="name"
-                type="text"
-                className="w-3/4 rounded-md border p-1 "
-              />
-            </div>
-            <div className="col-span-full flex w-1/2 sm:col-span-3">
-              <p className="text-xl font-medium w-1/4">
-                Description: <br /> <span className="text-xs">(Optional)</span>{" "}
-              </p>
-              <textarea
-                name="description"
-                type="text"
-                className="w-3/4 rounded-md border p-1 "
-              />
-            </div>
-            <button
-              type="submit"
-              className="btn btn-ghost btn-sm w-1/4 bg-tahiti-primary col-span-2"
-            >
-              {creating ? (
-                <img
-                  src="/assets/loading.png"
-                  className="w-6 mx-8 animate-spin"
-                  alt=""
-                />
-              ) : (
-                "Submit"
-              )}
-            </button>
-          </fieldset>
-        </form>
-      </div>
+    <div className="max-w-2xl mx-auto">
+      <PageHeader
+        title="Add New Bed"
+        subtitle="Register a new inpatient bed into a hospital ward"
+        backTo="/beds"
+        backLabel="Back to Beds"
+      />
+
+      <form onSubmit={handleSubmit} className="hms-card p-5 sm:p-8 space-y-5">
+        <div>
+          <label htmlFor="category" className="hms-label">
+            Ward / Bed Category *
+          </label>
+          <select id="category" name="category" required defaultValue="" className="hms-select">
+            <option value="" disabled>
+              Select Bed Category
+            </option>
+            {categories.map((cat) => (
+              <option key={cat._id} value={cat._id}>
+                {cat.name} ({formatCurrency(cat.charge)}/day)
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div>
+          <label htmlFor="name" className="hms-label">
+            Bed Number / Label *
+          </label>
+          <input
+            id="name"
+            name="name"
+            type="text"
+            required
+            placeholder="e.g., Cabin-205 or ICU-03"
+            className="hms-input"
+          />
+        </div>
+
+        <div>
+          <label htmlFor="description" className="hms-label">
+            Description (Optional)
+          </label>
+          <textarea
+            id="description"
+            name="description"
+            rows={3}
+            placeholder="Location, wing, equipment details"
+            className="hms-input"
+          />
+        </div>
+
+        <div className="flex justify-end gap-3 pt-2">
+          <button
+            type="button"
+            onClick={() => navigate("/beds")}
+            className="hms-btn-outline"
+          >
+            Cancel
+          </button>
+          <button type="submit" disabled={creating} className="hms-btn-primary">
+            <FiPlus className="w-4 h-4" />
+            {creating ? "Creating..." : "Create Bed"}
+          </button>
+        </div>
+      </form>
     </div>
   );
 };

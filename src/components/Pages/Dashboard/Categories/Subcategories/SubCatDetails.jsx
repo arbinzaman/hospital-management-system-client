@@ -1,94 +1,87 @@
-import React from "react";
-import { useEffect } from "react";
-import { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { BsFillArrowLeftCircleFill } from "react-icons/bs";
+import { FaEdit } from "react-icons/fa";
 import Spinner from "../../../../Shared/Spinner";
+import PageHeader from "../../../../Shared/PageHeader";
+import StatusBadge from "../../../../Shared/StatusBadge";
 import TestNames from "./TestName/TestNames";
+import { formatCurrency } from "../../../../../utils/formatDate";
+import { apiFetch } from "../../../../../services/api";
 
 const SubCatDetails = () => {
-  const [expense, setExpense] = useState({});
+  const [subCat, setSubCat] = useState(null);
   const [loading, setLoading] = useState(true);
   const [refetch, setRefetch] = useState(true);
-
   const { categoryId } = useParams();
 
   useEffect(() => {
-    const fetchExpense = async () => {
-      const response = await fetch(
-        `https://hms-server-uniceh.vercel.app/api/v1/sub_category/${categoryId}`,
-        {
-          method: "GET",
-          headers: {
-            Authorization: `Bearer ${localStorage.getItem("LoginToken")}`,
-          },
-        }
-      );
-      const data = await response.json();
-      setExpense(data?.data);
-      setLoading(false);
+    let active = true;
+    setLoading(true);
+    apiFetch(`/sub_category/${categoryId}`).then((data) => {
+      if (active) {
+        setSubCat(data?.data || null);
+        setLoading(false);
+      }
+    });
+    return () => {
+      active = false;
     };
-    fetchExpense();
-  }, [refetch]);
+  }, [categoryId, refetch]);
 
-  if (loading) return <Spinner />;
+  if (loading) return <Spinner label="Loading test details..." />;
+  if (!subCat) return null;
 
   return (
-    <div className="px-10 pt-10">
-      <Link to={`/category/${expense.mainCategory._id}`}>
-        <p className="flex gap-2 mb-2 items-center hover:text-tahiti-primary transition-colors">
-          <BsFillArrowLeftCircleFill className="scale-125"></BsFillArrowLeftCircleFill>
-          Go Back
-        </p>
-      </Link>
-      <div class="container flex flex-col mx-auto ">
-        <h1 className="text-3xl font-semibold text-tahiti-primary mb-8">
-          Sub Category Details
-        </h1>
-        <div className=" flex w-1/2 mb-2">
-          <p className="text-xl font-medium w-2/5">Name: </p>
-          <p className="text-xl font-bold text-tahiti-mainBlue">
-            {expense?.name}
+    <div className="space-y-6">
+      <PageHeader
+        title={subCat.name}
+        subtitle={subCat.description || "Diagnostic test configuration & lab parameters"}
+        backTo={subCat?.mainCategory?._id ? `/category/${subCat.mainCategory._id}` : "/categories"}
+        backLabel={`Back to ${subCat?.mainCategory?.name || "Categories"}`}
+        actions={
+          <Link to={`/subCategory/update/${categoryId}`} className="hms-btn-primary text-xs">
+            <FaEdit className="w-3.5 h-3.5" />
+            Edit Test
+          </Link>
+        }
+      />
+
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
+        <div className="hms-card p-4">
+          <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+            Test Charge
+          </p>
+          <p className="text-xl font-extrabold text-emerald-700 mt-1">
+            {formatCurrency(subCat.charge)}
           </p>
         </div>
-        <div className=" flex w-1/2 mb-2">
-          <p className="text-xl font-medium w-2/5">Charge: </p>
-          <p className="text-xl font-bold">{expense?.charge}৳</p>
+        <div className="hms-card p-4">
+          <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+            PC Commission
+          </p>
+          <p className="text-xl font-extrabold text-slate-900 mt-1">
+            {subCat.pcRate}%
+          </p>
         </div>
-        <div className=" flex w-1/2 mb-2">
-          <p className="text-xl font-medium w-2/5">PC rate(%): </p>
-          <p className="text-xl font-bold">{expense?.pcRate}%</p>
+        <div className="hms-card p-4">
+          <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+            Report Type
+          </p>
+          <div className="mt-1.5">
+            <StatusBadge variant="info">{subCat.type}</StatusBadge>
+          </div>
         </div>
-        <div className=" flex w-1/2 mb-2">
-          <p className="text-xl font-medium w-2/5">Type </p>
-          <p className="text-xl font-bold">{expense?.type}</p>
+        <div className="hms-card p-4">
+          <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+            Specimen / Nature
+          </p>
+          <p className="text-sm font-bold text-slate-800 mt-1.5 capitalize">
+            {subCat.nature || "N/A"}
+          </p>
         </div>
-        <div className=" flex w-1/2 mb-2">
-          <p className="text-xl font-medium w-2/5">Nature of exam: </p>
-          <p className="text-xl font-bold">{expense?.nature}</p>
-        </div>
-        <div className=" flex w-1/2 mb-2">
-          <p className="text-xl font-medium w-2/5">Main Category: </p>
-          <p className="text-xl font-bold">{expense?.mainCategory?.name}</p>
-        </div>
+      </div>
 
-        <div className=" flex w-1/2 mb-2">
-          <p className="text-xl font-medium w-2/5">Description:</p>
-          <p className="text-xl font-bold">{expense?.description || "N/A"}</p>
-        </div>
-      </div>
-      <div className="mt-10">
-        <Link to={`/subCategory/update/${categoryId}`}>
-          <button className="btn btn-xs bg-tahiti-primary border-none">
-            Update
-          </button>
-        </Link>
-      </div>
-      <TestNames
-        expense={expense}
-        refetch={refetch}
-        setRefetch={setRefetch}
-      ></TestNames>
+      <TestNames expense={subCat} refetch={refetch} setRefetch={setRefetch} />
     </div>
   );
 };

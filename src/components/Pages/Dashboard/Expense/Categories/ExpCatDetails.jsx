@@ -1,67 +1,59 @@
-import React from "react";
-import { useEffect } from "react";
-import { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { BsFillArrowLeftCircleFill } from "react-icons/bs";
+import { FaEdit } from "react-icons/fa";
 import Spinner from "../../../../Shared/Spinner";
+import PageHeader from "../../../../Shared/PageHeader";
 import useUserData from "../../../../Hooks/useUserData";
+import { apiFetch } from "../../../../../services/api";
 
 const ExpCatDetails = () => {
-  const [expense, setExpense] = useState({});
+  const [category, setCategory] = useState(null);
   const [loading, setLoading] = useState(true);
-
   const { categoryId } = useParams();
   const { role } = useUserData();
+  const isAdmin = role === "admin" || role === "super-admin";
 
   useEffect(() => {
-    const fetchExpense = async () => {
-      const response = await fetch(
-        `https://hms-server-uniceh.vercel.app/api/v1/expense/category/${categoryId}`,
-        {
-          method: "GET",
-          headers: {
-            Authorization: `Bearer ${localStorage.getItem("LoginToken")}`,
-          },
-        }
-      );
-      const data = await response.json();
-      setExpense(data?.data);
-      setLoading(false);
+    let active = true;
+    apiFetch(`/expense/category/${categoryId}`).then((data) => {
+      if (active) {
+        setCategory(data?.data || null);
+        setLoading(false);
+      }
+    });
+    return () => {
+      active = false;
     };
-    fetchExpense();
-  }, []);
+  }, [categoryId]);
 
   if (loading) return <Spinner />;
+  if (!category) return null;
 
   return (
-    <div className="p-10">
-      <div class="container flex flex-col mx-auto ">
-        <h1 className="text-3xl font-semibold text-tahiti-primary mb-8">
-          Expense Category Details
-        </h1>
-        <div className=" flex w-1/2 mb-2">
-          <p className="text-xl font-medium w-2/5">Name: </p>
-          <p className="text-xl font-bold">{expense?.name}</p>
+    <div className="max-w-2xl mx-auto">
+      <PageHeader
+        title={category.name}
+        subtitle="Expense category profile"
+        backTo="/expense/category/all"
+        backLabel="Back to Expense Categories"
+        actions={
+          isAdmin && (
+            <Link to={`/expense/category/update/${categoryId}`} className="hms-btn-primary text-xs">
+              <FaEdit className="w-3.5 h-3.5" />
+              Edit Category
+            </Link>
+          )
+        }
+      />
+      <div className="hms-card p-6 space-y-3 text-sm">
+        <div>
+          <p className="text-xs font-bold uppercase text-slate-400">Name</p>
+          <p className="text-lg font-bold text-slate-900 mt-0.5">{category.name}</p>
         </div>
-        <div className=" flex w-1/2 mb-2">
-          <p className="text-xl font-medium w-2/5">Description:</p>
-          <p className="text-xl font-bold">{expense?.description || "N/A"}</p>
+        <div>
+          <p className="text-xs font-bold uppercase text-slate-400">Description</p>
+          <p className="text-slate-700 mt-0.5">{category.description || "N/A"}</p>
         </div>
-      </div>
-      <div className="flex items-center gap-x-4 mt-10">
-        {(role === "admin" || role === "super-admin") && (
-          <Link to={`/expense/category/update/${categoryId}`}>
-            <button className="btn btn-sm bg-tahiti-primary border-none">
-              Update
-            </button>
-          </Link>
-        )}
-        <Link to="/expense/category/all">
-          <p className="flex gap-2  items-center hover:text-tahiti-primary transition-colors">
-            <BsFillArrowLeftCircleFill className="scale-125"></BsFillArrowLeftCircleFill>
-            Go Back
-          </p>
-        </Link>
       </div>
     </div>
   );

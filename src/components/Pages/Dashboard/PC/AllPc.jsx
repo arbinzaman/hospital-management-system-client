@@ -1,302 +1,184 @@
 import React, { useEffect, useReducer } from "react";
 import { Link } from "react-router-dom";
+import { FiPlus } from "react-icons/fi";
 import useUserData from "../../../Hooks/useUserData";
-// import InvoiceRow from "./InvoiceRow";
-import { MdSearch } from "react-icons/md";
-import { toast } from "react-toastify";
 import PcRow from "./PcRow";
 import Spinner from "../../../Shared/Spinner";
+import PageHeader from "../../../Shared/PageHeader";
+import SearchFilterBar from "../../../Shared/SearchFilterBar";
+import Pagination from "../../../Shared/Pagination";
+import EmptyState from "../../../Shared/EmptyState";
+import { apiFetch } from "../../../../services/api";
 
 const initialState = {
   loading: true,
-  invoices: [],
+  pcs: [],
   key: "",
   value: "",
   refetch: true,
   count: 0,
   pageNumber: 1,
   size: 10,
-  dropdown: false,
-  search: null,
+  search: false,
 };
 
 const reducer = (state, action) => {
   switch (action.type) {
-    case "INCREMENT_PAGE_NUMBER":
-      if (state.pageNumber < state.pages) {
-        return { ...state, pageNumber: state.pageNumber + 1 };
-      }
-      return state;
-    case "DECREMENT_PAGE_NUMBER":
-      if (state.pageNumber > 1) {
-        return { ...state, pageNumber: state.pageNumber - 1 };
-      }
-      return state;
     case "SET_LOADING":
+      return { ...state, loading: action.payload };
+    case "SET_DATA":
       return {
         ...state,
+        pcs: action.payload.data || [],
+        count: action.payload.total || 0,
         loading: false,
       };
-    case "SET_INVOICES":
-      return {
-        ...state,
-        invoices: action.payload,
-      };
-    case "SET_COUNT":
-      return {
-        ...state,
-        count: action.payload,
-      };
     case "SET_PAGE_NUMBER":
-      return {
-        ...state,
-        pageNumber: action.payload,
-      };
-    case "SET_SIZE":
-      return {
-        ...state,
-        size: action.payload,
-      };
+      return { ...state, pageNumber: action.payload };
     case "SET_KEY":
-      return {
-        ...state,
-        key: action.payload,
-      };
+      return { ...state, key: action.payload };
     case "SET_VALUE":
-      return {
-        ...state,
-        value: action.payload,
-      };
+      return { ...state, value: action.payload };
     case "SET_REFETCH":
-      return {
-        ...state,
-        refetch: !state.refetch,
-      };
-    case "SET_DROPDOWN":
-      return {
-        ...state,
-        dropdown: action.payload,
-      };
+      return { ...state, refetch: !state.refetch };
     case "SET_SEARCH":
-      return {
-        ...state,
-        search: action.payload,
-      };
+      return { ...state, search: action.payload };
+    case "CLEAR_SEARCH":
+      return { ...state, key: "", value: "", pageNumber: 1, search: false, refetch: !state.refetch };
     default:
       return state;
   }
 };
 
+const FILTER_OPTIONS = [
+  { value: "serialId", label: "PC ID" },
+  { value: "name", label: "Partner Name" },
+  { value: "phone", label: "Phone" },
+  { value: "location", label: "Location" },
+];
+
 const AllPc = () => {
-  const { role, loading } = useUserData();
+  const { role, loading: authLoading } = useUserData();
   const [state, dispatch] = useReducer(reducer, initialState);
-  const pages = Math.ceil(state?.count / state?.size);
+  const isAdmin = role === "super-admin" || role === "admin";
 
   useEffect(() => {
-    dispatch({
-      type: "SET_SEARCH",
-      payload: state.key && state.value ? true : false,
-    });
-    fetch(
-      `https://hms-server-uniceh.vercel.app/api/v1/pc/all?page=${state.pageNumber}&limit=${state.size}&key=${state.key}&value=${state.value}`,
-      {
-        headers: {
-          Authorization: `Bearer ${localStorage.getItem("LoginToken")}`,
-        },
-      }
-    )
-      .then((res) => res.json())
-      .then((data) => {
-        dispatch({ type: "SET_LOADING" });
-        dispatch({
-          type: "SET_COUNT",
-          payload: data?.total,
-        });
-        dispatch({
-          type: "SET_INVOICES",
-          payload: data?.data,
-        });
+    let active = true;
+    const load = async () => {
+      dispatch({ type: "SET_LOADING", payload: true });
+      dispatch({
+        type: "SET_SEARCH",
+        payload: Boolean(state.key && state.value),
       });
+      const qs = new URLSearchParams({
+        page: state.pageNumber,
+        limit: state.size,
+        key: state.key,
+        value: state.value,
+      });
+      const data = await apiFetch(`/pc/all?${qs.toString()}`);
+      if (active) dispatch({ type: "SET_DATA", payload: data || {} });
+    };
+    load();
+    return () => {
+      active = false;
+    };
   }, [state.pageNumber, state.size, state.refetch]);
 
-  if (state.loading || loading) return <Spinner></Spinner>;
-  else if (!state.count)
-    return (
-      <>
-        <h2 className="text-tahiti-red text-center mt-60 text-3xl">
-          No PC Found
-        </h2>
-        <div className="flex justify-center gap-2 items-center mt-2">
-          <Link to="/pc/new">
-            <button className="btn btn-xs font-semibold rounded-md btn-ghost bg-tahiti-darkGreen text-tahiti-white">
-              Add New
-            </button>
-          </Link>
-          {(state.key || state.value) && (
-            <button
-              onClick={() => {
-                dispatch({ type: "SET_KEY", payload: "" });
-                dispatch({ type: "SET_VALUE", payload: "" });
-                dispatch({ type: "SET_REFETCH" });
-              }}
-              className=" font-semibold rounded-md btn-ghost bg-tahiti-darkGreen text-tahiti-white btn btn-xs"
-            >
-              Go Back
-            </button>
-          )}
-        </div>
-      </>
-    );
+  if (state.loading || authLoading) return <Spinner label="Loading referral partners..." />;
 
   return (
-    <div className="p-10">
-      <h1 className="text-3xl font-bold">PC : {state.count}</h1>
+    <div>
+      <PageHeader
+        title="Referral Partners (PC)"
+        count={state.count}
+        subtitle="Manage referring physicians, partner clinics, and diagnostic commissions"
+        actions={
+          <Link to="/pc/new" className="hms-btn-primary text-xs">
+            <FiPlus className="w-4 h-4" />
+            Register Partner
+          </Link>
+        }
+      />
 
-      <div className="flex justify-between items-center">
-        <Link to="/pc/new">
-          <button className=" lg:my-5 btn btn-xs lg:mr-5 font-semibold px-2 py-1 rounded-md btn-ghost bg-tahiti-darkGreen text-tahiti-white">
-            Add New
-          </button>
-        </Link>
-        <div className="flex gap-2 ">
-          <select
-            type="text"
-            name="name"
-            id="name"
-            className="select select-xs focus:outline-none bg-tahiti-primary w-48 font-bold text-tahiti-white max-w-xs"
-            onChange={(event) => {
-              dispatch({ type: "SET_KEY", payload: event.target.value });
-
-              if (event.target.value === "paymentCompleted")
-                dispatch({ type: "SET_DROPDOWN", payload: true });
-              else dispatch({ type: "SET_DROPDOWN", payload: false });
+      <div className="hms-card overflow-hidden">
+        <div className="p-4 border-b border-slate-100">
+          <SearchFilterBar
+            options={FILTER_OPTIONS}
+            selectedKey={state.key}
+            value={state.value}
+            onKeyChange={(val) => dispatch({ type: "SET_KEY", payload: val })}
+            onValueChange={(val) => dispatch({ type: "SET_VALUE", payload: val })}
+            onSearch={() => {
+              dispatch({ type: "SET_PAGE_NUMBER", payload: 1 });
+              dispatch({ type: "SET_REFETCH" });
             }}
-          >
-            <option disabled selected>
-              Select
-            </option>
-            <option className="cursor-pointer" value={"serialId"}>
-              Serial ID{" "}
-            </option>
-            <option className="cursor-pointer" value={"paymentCompleted"}>
-              Status
-            </option>
-          </select>
-          {state.dropdown ? (
-            <select
-              type="text"
-              className="select select-xs select-bordered focus:outline-none bg-tahiti-white font-bold w-48"
-              onChange={(event) =>
-                dispatch({ type: "SET_VALUE", payload: event.target.value })
+            onClear={() => dispatch({ type: "CLEAR_SEARCH" })}
+            isActiveSearch={state.search}
+            placeholder="Search referral partners..."
+          />
+        </div>
+
+        {state.pcs.length === 0 ? (
+          <div className="p-6">
+            <EmptyState
+              title="No Referral Partners Found"
+              description={
+                state.search
+                  ? "No partners matched your search criteria."
+                  : "Register referring clinics or doctors to track commission payouts."
               }
-            >
-              <option disabled selected>
-                Select
-              </option>
-              <option className="cursor-pointer" value={"false"}>
-                Unpaid{" "}
-              </option>
-              <option className="cursor-pointer" value={"true"}>
-                Paid
-              </option>
-            </select>
-          ) : (
-            <input
-              type="text"
-              name="value"
-              id="value"
-              onChange={(e) =>
-                dispatch({ type: "SET_VALUE", payload: e.target.value })
+              action={
+                state.search ? (
+                  <button
+                    onClick={() => dispatch({ type: "CLEAR_SEARCH" })}
+                    className="hms-btn-dark"
+                  >
+                    Clear Filter
+                  </button>
+                ) : (
+                  <Link to="/pc/new" className="hms-btn-primary">
+                    Register Partner
+                  </Link>
+                )
               }
-              className="input input-info input-xs w-48 focus:outline-none"
             />
-          )}
-          <button
-            onClick={() => {
-              if (state.key && state.value) dispatch({ type: "SET_REFETCH" });
-              else toast.error("Please select from options to search");
-            }}
-            type="submit"
-            className="btn btn-xs"
-          >
-            <MdSearch className="cursor-pointer mx-auto" />
-          </button>
-        </div>
-      </div>
+          </div>
+        ) : (
+          <>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="bg-slate-50/80 border-b border-slate-100 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                    <th className="py-3 px-4">ID</th>
+                    <th className="py-3 px-4">Partner Name</th>
+                    <th className="py-3 px-4 hidden sm:table-cell">Phone</th>
+                    <th className="py-3 px-4 hidden md:table-cell">Location</th>
+                    <th className="py-3 px-4">Unpaid Comm.</th>
+                    <th className="py-3 px-4 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 text-sm">
+                  {state.pcs.map((pc) => (
+                    <PcRow
+                      key={pc._id}
+                      pc={pc}
+                      isAdmin={isAdmin}
+                      setRefetch={() => dispatch({ type: "SET_REFETCH" })}
+                    />
+                  ))}
+                </tbody>
+              </table>
+            </div>
 
-      <div className="overflow-x-auto text-sm">
-        {state.search && (
-          <p className="mb-2">
-            Showing results for pcs with <b>{state.key}</b> of{" "}
-            <b>{state.value}</b>{" "}
-            <button
-              className="btn btn-xs bg-tahiti-grey text-tahiti-red"
-              onClick={() => {
-                dispatch({ type: "SET_KEY", payload: "" });
-                dispatch({ type: "SET_VALUE", payload: "" });
-                dispatch({ type: "SET_REFETCH" });
-              }}
-            >
-              X
-            </button>{" "}
-          </p>
+            <Pagination
+              page={state.pageNumber}
+              totalCount={state.count}
+              pageSize={state.size}
+              onPageChange={(p) => dispatch({ type: "SET_PAGE_NUMBER", payload: p })}
+            />
+          </>
         )}
-        <table className="table w-full bg-tahiti-white">
-          <thead>
-            <tr>
-              <th className="text-center">Sl</th>
-              <th className="text-center">Name</th>
-              <th className="text-center">Phone</th>
-              <th className="text-center">Location</th>
-              <th className="text-center">Details</th>
-              {(role?.includes("super-admin") || role?.includes("admin")) && (
-                <th className="text-center">Delete</th>
-              )}
-            </tr>
-          </thead>
-          <tbody>
-            {state.invoices?.map((patient, i) => (
-              <PcRow
-                key={patient._id}
-                invoice={patient}
-                i={i}
-                role={role}
-                refetch={state.refetch}
-                setRefetch={() => dispatch({ type: "SET_REFETCH" })}
-              ></PcRow>
-            ))}
-          </tbody>
-        </table>
-      </div>
-
-      {/* Pagination Button */}
-      <div className="flex flex-col items-center mt-5 mb-5 text-xl">
-        <span className="text-sm text-gray-700 dark:text-gray-400">
-          Showing Page{" "}
-          <span className="font-semibold text-gray-900 dark:text-white">
-            {state.pageNumber}
-          </span>
-          <span className="font-semibold text-gray-900 dark:text-white"></span>{" "}
-          of{" "}
-          <span className="font-semibold text-gray-900 dark:text-white">
-            {pages}
-          </span>{" "}
-          Pages
-        </span>
-        <div className="inline-flex mt-2 xs:mt-0">
-          <button
-            onClick={() => dispatch({ type: "DECREMENT_PAGE_NUMBER" })}
-            className="px-4 py-2 text-sm font-medium bg-tahiti-primary text-tahiti-white rounded-l  dark:hover:bg-tahiti-darkGreen dark:hover:text-tahiti-white"
-          >
-            Prev
-          </button>
-          <button
-            onClick={() => dispatch({ type: "INCREMENT_PAGE_NUMBER" })}
-            className="px-4 py-2 text-sm font-medium bg-tahiti-primary text-tahiti-white   border-0 border-l  rounded-r dark:hover:bg-tahiti-darkGreen dark:hover:text-tahiti-white"
-          >
-            Next
-          </button>
-        </div>
       </div>
     </div>
   );

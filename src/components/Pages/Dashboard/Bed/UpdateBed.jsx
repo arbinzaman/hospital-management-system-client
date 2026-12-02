@@ -1,134 +1,109 @@
 import React, { useEffect, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 import { toast } from "react-toastify";
-import { BsFillArrowLeftCircleFill } from "react-icons/bs";
+import { FaSave } from "react-icons/fa";
 import Spinner from "../../../Shared/Spinner";
+import PageHeader from "../../../Shared/PageHeader";
+import { apiFetch } from "../../../../services/api";
 
 const UpdateBed = () => {
   const [loading, setLoading] = useState(true);
-  const [expense, setExpense] = useState({})
-  const [creating, setCreating] = useState(null);
+  const [bed, setBed] = useState(null);
+  const [saving, setSaving] = useState(false);
 
   const { id } = useParams();
   const navigate = useNavigate();
 
   useEffect(() => {
-    const fetchExpense = async () => {
-      const response = await fetch(
-        `https://hms-server-uniceh.vercel.app/api/v1/bed/${id}`,
-        {
-          method: "GET",
-          headers: {
-            Authorization: `Bearer ${localStorage.getItem("LoginToken")}`,
-          },
-        }
-      );
-      const data = await response.json();
-      setExpense(data?.data);
-      setLoading(false);
+    let active = true;
+    apiFetch(`/bed/${id}`).then((data) => {
+      if (active) {
+        setBed(data?.data || null);
+        setLoading(false);
+      }
+    });
+    return () => {
+      active = false;
     };
-    fetchExpense();
-  }, []);
+  }, [id]);
 
-  const handleSubmit = (event) => {
-    setCreating(true);
+  const handleSubmit = async (event) => {
     event.preventDefault();
     const form = event.target;
-    const name = form.name.value;
-    const description = form.description.value;
+    const name = form.name.value.trim();
+    const description = form.description.value.trim();
+    if (!name) return toast.error("Bed name is required.");
 
-    const createInvoiceCategoryData = {
-      name,
-      description,
-    };
-
-    fetch(`https://hms-server-uniceh.vercel.app/api/v1/bed/${id}`, {
-      method: "PATCH",
-      headers: {
-        "content-type": "application/json",
-        Authorization: `Bearer ${localStorage.getItem("LoginToken")}`,
-      },
-      body: JSON.stringify(createInvoiceCategoryData),
-    })
-      .then((res) => res.json())
-      .then((result) => {
-        setCreating(false);
-        if (result.status === "success") {
-          toast.success(result.message);
-          navigate(`/bed/details/${id}`);
-        } else {
-          toast.error(result.error);
-        }
-        form.reset();
-      })
-      .catch((error) => {
-        setCreating(false);
-        toast.error(error);
+    setSaving(true);
+    try {
+      const result = await apiFetch(`/bed/${id}`, {
+        method: "PATCH",
+        body: JSON.stringify({ name, description }),
       });
+      if (result.status === "success") {
+        toast.success(result.message);
+        navigate(`/bed/details/${id}`);
+      } else {
+        toast.error(result.error || "Update failed");
+      }
+    } finally {
+      setSaving(false);
+    }
   };
 
-  if (loading) return <Spinner></Spinner>;
+  if (loading) return <Spinner />;
 
   return (
-    <div className="p-10">
-      <Link to="/beds">
-        <p className="mb-2 flex gap-2 items-center hover:text-tahiti-primary transition-colors">
-          <BsFillArrowLeftCircleFill className="scale-125"></BsFillArrowLeftCircleFill>
-          Go Back
-        </p>
-      </Link>
-      <div className="py-10 bg-tahiti-white border border-tahiti-cyan rounded-md">
-        <form
-          onSubmit={handleSubmit}
-          action=""
-          class="container flex flex-col mx-auto space-y-12"
-        >
-          <h1 className="text-3xl font-semibold text-tahiti-primary text-center">
-            Update Bed
-          </h1>
-          <fieldset class="grid grid-cols-2 gap-6 rounded-md justify-items-center">
-            <div className="col-span-full flex w-1/2 sm:col-span-3">
-              <p className="text-xl font-medium w-1/4">Id: </p>
-              <p className="text-xl font-medium"> {expense?.serialId}</p>
-            </div>
-         
-            <div className="col-span-full flex w-1/2 sm:col-span-3">
-              <p className="text-xl font-medium w-1/4">Name: </p>
-              <input
-                name="name"
-                type="text"
-                placeholder={expense?.name}
-                className="w-3/4 rounded-md border p-1 "
-              />
-            </div>
-            <div className="col-span-full flex w-1/2 sm:col-span-3">
-              <p className="text-xl font-medium w-1/4">
-                Description: <br /> <span className="text-xs">(Optional)</span>{" "}
-              </p>
-              <textarea
-                name="description"
-                type="number"
-                placeholder={expense?.description}
-                className="w-3/4 rounded-md border p-1 "
-              />
-            </div>
-            <button
-              type="submit"
-              className="btn btn-ghost btn-sm w-1/4 bg-tahiti-primary col-span-2"
-            >
-              {creating ? (
-                <img
-                  src="/assets/loading.png"
-                  className="w-6 mx-8 animate-spin"
-                  alt=""
-                />
-              ) : (
-                "Update"
-              )}
-            </button>
-          </fieldset>
-        </form>
-      </div>
+    <div className="max-w-2xl mx-auto">
+      <PageHeader
+        title="Update Bed"
+        subtitle={`Bed Serial #${bed?.serialId}`}
+        backTo={`/bed/details/${id}`}
+        backLabel="Back to Bed Details"
+      />
+
+      <form onSubmit={handleSubmit} className="hms-card p-5 sm:p-8 space-y-5">
+        <div>
+          <label htmlFor="name" className="hms-label">
+            Bed Name *
+          </label>
+          <input
+            id="name"
+            name="name"
+            type="text"
+            required
+            defaultValue={bed?.name || ""}
+            className="hms-input"
+          />
+        </div>
+
+        <div>
+          <label htmlFor="description" className="hms-label">
+            Description
+          </label>
+          <textarea
+            id="description"
+            name="description"
+            rows={3}
+            defaultValue={bed?.description || ""}
+            className="hms-input"
+          />
+        </div>
+
+        <div className="flex justify-end gap-3 pt-2">
+          <button
+            type="button"
+            onClick={() => navigate(`/bed/details/${id}`)}
+            className="hms-btn-outline"
+          >
+            Cancel
+          </button>
+          <button type="submit" disabled={saving} className="hms-btn-primary">
+            <FaSave className="w-4 h-4" />
+            {saving ? "Saving..." : "Save Changes"}
+          </button>
+        </div>
+      </form>
     </div>
   );
 };

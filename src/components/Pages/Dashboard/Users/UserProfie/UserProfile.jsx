@@ -1,138 +1,142 @@
 import React from "react";
+import { Link } from "react-router-dom";
+import Swal from "sweetalert2";
+import { toast } from "react-toastify";
+import { FaCamera, FaKey, FaEnvelope, FaPhoneAlt, FaIdBadge } from "react-icons/fa";
 import useUserData from "../../../../Hooks/useUserData";
 import Spinner from "../../../../Shared/Spinner";
-import { FaUserAlt } from "react-icons/fa";
-import { Link } from "react-router-dom";
-import { AiOutlineSetting } from "react-icons/ai";
-import Swal from "sweetalert2";
+import Avatar from "../../../../Shared/Avatar";
+import PageHeader from "../../../../Shared/PageHeader";
+import StatusBadge from "../../../../Shared/StatusBadge";
+import { apiFetch } from "../../../../../services/api";
 
 const UserProfile = () => {
-  const {user, role, loading} = useUserData();
+  const { user, role, loading, refreshUser } = useUserData();
 
-  // Update Profile Picture
   const handleImageChange = (e) => {
-    const image = e.target.files[0];
-    const imageUrl = URL.createObjectURL(image);
+    const image = e.target.files?.[0];
+    if (!image) return;
+    const previewUrl = URL.createObjectURL(image);
+
     Swal.fire({
-      title: "Preview of " + image.name,
-      imageUrl: imageUrl,
+      title: "Update Profile Picture?",
+      imageUrl: previewUrl,
+      imageWidth: 160,
+      imageHeight: 160,
       imageAlt: image.name,
       showCancelButton: true,
       confirmButtonColor: "#00CC99",
-      cancelButtonColor: "#f00",
-      confirmButtonText: "Confirm",
-    }).then((result) => {
-      if (result.isConfirmed) {
-        // User confirmed, upload the image
-        Swal.fire({
-          title: "Uploading Image...",
-          html: "Please wait while we upload your image...",
-          allowOutsideClick: false,
-          onBeforeOpen: () => {
-            Swal.showLoading();
-          },
-        });
-        const formData = new FormData();
-        formData.append("image", image, image?.name);
-        // send to backend
-        fetch("https://hms-server-uniceh.vercel.app/api/v1/user/upload-picture", {
+      cancelButtonColor: "#64748b",
+      confirmButtonText: "Upload Picture",
+    }).then(async (result) => {
+      URL.revokeObjectURL(previewUrl);
+      if (!result.isConfirmed) return;
+
+      Swal.fire({
+        title: "Uploading Image...",
+        allowOutsideClick: false,
+        didOpen: () => Swal.showLoading(),
+      });
+
+      const formData = new FormData();
+      formData.append("image", image, image.name);
+
+      try {
+        const res = await apiFetch("/user/upload-picture", {
           method: "POST",
-          headers: {
-            Authorization: `Bearer ${localStorage.getItem("LoginToken")}`,
-          },
           body: formData,
-        })
-          .then((res) => res.json())
-          .then((result) => {
-            URL.revokeObjectURL(imageUrl);
-            if (result.status === "success") {
-              Swal.fire({
-                icon: "success",
-                title: result.message,
-              }).then(() => {
-                window.location.reload();
-              });
-            } else {
-              Swal.fire({
-                icon: "error",
-                title: "Oops...",
-                text: "Something went wrong while uploading the file!",
-                footer: error.message,
-              });
-            }
-          });
+        });
+        Swal.close();
+        if (res.status === "success") {
+          toast.success(res.message);
+          await refreshUser();
+        } else {
+          toast.error(res.error || "Upload failed");
+        }
+      } catch (err) {
+        Swal.close();
+        toast.error(err.message || "Upload failed");
       }
     });
   };
 
-  if (loading) return <Spinner></Spinner>;
+  if (loading) return <Spinner label="Loading profile..." />;
+
+  const fullName = `${user?.firstName || ""} ${user?.lastName || ""}`.trim();
 
   return (
-    <section className="pt-16 w-full px-20">
-      <div className="w-full px-4 mx-auto">
-        <div className="relative bg-tahiti-white flex w-full mb-6 shadow-xl rounded-lg">
-          <div className="px-6 w-full">
-            <div className="flex flex-wrap justify-center">
-              <div className="p-4">
-                <div className="w-48 h-48 bg-indigo-100 bg-tahiti-white rounded-full">
-                  {user?.imageURL ? (
-                    <img
-                      src={user?.imageURL}
-                      className="rounded-full w-48 h-48 object-cover border border-tahiti-lightGreen"
-                      alt=""
-                    />
-                  ) : (
-                    <FaUserAlt className="text-tahiti-dark opacity-50 text-8xl" />
-                  )}
-                </div>
-              </div>
-              <div className="p-4">
-                <h3 className="text-xl font-semibold leading-normal text-blueGray-700 mb-2">
-                  {user?.firstName} {user?.lastName}
-                </h3>
-                <div className="text-sm leading-normal mt-0 mb-2 text-blueGray-400 font-bold uppercase">
-                  {role}
-                </div>
-                <div className="mb-2 text-blueGray-600 mt-10">
-                  Email: <b>{user?.email}</b>
-                </div>
-                <div className="mb-2 text-blueGray-600">
-                  Phone: <b>{user?.phone}</b>
-                </div>
-              </div>
-              <div className="dropdown dropdown-end ml-auto">
-                <label tabIndex={0} className="m-1 cursor-pointer">
-                  <AiOutlineSetting className="text-xl" />
-                </label>
-                <ul
-                  tabIndex={0}
-                  className="dropdown-content menu p-2 shadow bg-tahiti-grey rounded-box w-52"
-                >
-                  <li>
-                    <Link to="/user/updatepassword">Update Password</Link>
-                  </li>
-                  <li>
-                    <div>
-                      <label htmlFor="file" className="cursor-pointer">
-                        Update Picture
-                      </label>
-                      <input
-                        type="file"
-                        onChange={handleImageChange}
-                        name="file"
-                        id="file"
-                        accept="image/*"
-                        className="hidden"
-                      />
-                    </div>
-                  </li>
-                </ul>
-              </div>
+    <div className="max-w-3xl mx-auto">
+      <PageHeader
+        title="My Profile"
+        subtitle="Manage your account details, avatar, and security credentials"
+        actions={
+          <Link to="/user/updatepassword" className="hms-btn-outline text-xs">
+            <FaKey className="w-3.5 h-3.5" />
+            Change Password
+          </Link>
+        }
+      />
+
+      <div className="hms-card overflow-hidden">
+        <div className="h-28 bg-gradient-to-r from-tahiti-darkGreen via-emerald-900 to-teal-800" />
+        <div className="px-6 pb-8 -mt-14 flex flex-col sm:flex-row sm:items-end gap-5">
+          <div className="relative w-fit">
+            <Avatar src={user?.imageURL} name={fullName} size="xl" className="ring-4 ring-white shadow-lg" />
+            <label
+              htmlFor="profile-avatar-upload"
+              title="Change Profile Picture"
+              className="absolute bottom-1 right-1 w-9 h-9 rounded-full bg-emerald-500 hover:bg-emerald-600 text-white flex items-center justify-center shadow-md cursor-pointer transition ring-2 ring-white"
+            >
+              <FaCamera className="w-4 h-4" />
+              <input
+                type="file"
+                id="profile-avatar-upload"
+                onChange={handleImageChange}
+                accept="image/*"
+                className="hidden"
+              />
+            </label>
+          </div>
+
+          <div className="flex-1 pt-2 sm:pb-1">
+            <div className="flex items-center gap-2.5 flex-wrap">
+              <h2 className="text-2xl font-extrabold text-slate-900">
+                {fullName || "Staff Member"}
+              </h2>
+              <StatusBadge variant="success" dot>
+                <span className="capitalize">{role}</span>
+              </StatusBadge>
             </div>
+            {user?.specialty && (
+              <p className="text-sm text-slate-500 mt-0.5">{user.specialty}</p>
+            )}
+          </div>
+        </div>
+
+        <div className="px-6 pb-6 pt-2 grid grid-cols-1 sm:grid-cols-3 gap-4 border-t border-slate-100 text-sm">
+          <div className="p-4 rounded-xl bg-slate-50 space-y-1">
+            <p className="text-xs font-bold uppercase text-slate-400 flex items-center gap-1.5">
+              <FaEnvelope className="text-emerald-600" /> Email
+            </p>
+            <p className="font-semibold text-slate-800 break-all">{user?.email}</p>
+          </div>
+          <div className="p-4 rounded-xl bg-slate-50 space-y-1">
+            <p className="text-xs font-bold uppercase text-slate-400 flex items-center gap-1.5">
+              <FaPhoneAlt className="text-emerald-600" /> Phone
+            </p>
+            <p className="font-semibold text-slate-800">{user?.phone || "N/A"}</p>
+          </div>
+          <div className="p-4 rounded-xl bg-slate-50 space-y-1">
+            <p className="text-xs font-bold uppercase text-slate-400 flex items-center gap-1.5">
+              <FaIdBadge className="text-emerald-600" /> Staff Serial
+            </p>
+            <p className="font-mono font-semibold text-slate-800">
+              {user?.serialId || "N/A"}
+            </p>
           </div>
         </div>
       </div>
-    </section>
+    </div>
   );
 };
 

@@ -1,78 +1,87 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import { FiPlus } from "react-icons/fi";
 import BedCategoryRow from "./BedCategoryRow";
-import { useEffect } from "react";
-import { useState } from "react";
 import Spinner from "../../../../Shared/Spinner";
+import PageHeader from "../../../../Shared/PageHeader";
+import EmptyState from "../../../../Shared/EmptyState";
+import { apiFetch } from "../../../../../services/api";
 
 const AllBedCategories = () => {
-  const [loading, setLoading] = useState(null);
+  const [loading, setLoading] = useState(true);
   const [categories, setCategories] = useState([]);
   const [refetch, setRefetch] = useState(true);
-  const [count, setCount] = useState(0);
 
   useEffect(() => {
+    let active = true;
     setLoading(true);
-    fetch(`https://hms-server-uniceh.vercel.app/api/v1/bed/category`, {
-      headers: {
-        Authorization: `Bearer ${localStorage.getItem("LoginToken")}`,
-      },
-    })
-      .then((res) => res.json())
-      .then((data) => {
-        setCount(data?.total);
+    apiFetch("/bed/category").then((data) => {
+      if (active) {
+        setCategories(data?.data || []);
         setLoading(false);
-        setCategories(data?.data);
-      });
+      }
+    });
+    return () => {
+      active = false;
+    };
   }, [refetch]);
 
-  if (loading) return <Spinner></Spinner>;
-  else if (!count)
-    return (
-      <>
-        <h2 className="text-tahiti-red text-center mt-60 text-3xl">
-          No Categories Found for Bed
-        </h2>
-        <Link to="/bed/createbedcategory">
-          <button className=" lg:my-5 font-semibold p-1 rounded-md btn-ghost block mx-auto bg-tahiti-darkGreen text-tahiti-white px-4">
-            Add New Category
-          </button>
-        </Link>
-      </>
-    );
+  if (loading) return <Spinner label="Loading bed categories..." />;
 
   return (
-    <div className="p-10">
-      <h1 className="text-3xl font-bold ">Bed Categories: {count}</h1>
-      <Link to="/bed/createbedcategory">
-        <button className=" lg:my-5 font-semibold px-2 py-1 text-xs rounded-md bg-tahiti-darkGreen text-tahiti-white">
-          Add New
-        </button>
-      </Link>
-      <div className="overflow-x-auto">
-        <table className="table w-full text-sm bg-tahiti-white">
-          <thead>
-            <tr>
-              <th >Sl</th>
-              <th className="text-center">Name</th>
-              <th className="text-center">Charge</th>
-              <th className="text-center">Update</th>
-              <th className="text-center">Delete</th>
-            </tr>
-          </thead>
-          <tbody>
-            {categories.map((category, i) => (
-              <BedCategoryRow
-                key={category._id}
-                category={category}
-                i={i}
-                refetch={refetch}
-                setRefetch={setRefetch}
-              ></BedCategoryRow>
-            ))}
-          </tbody>
-        </table>
-      </div>
+    <div>
+      <PageHeader
+        title="Bed Categories"
+        count={categories.length}
+        subtitle="Configure inpatient ward tiers and daily tariff rates"
+        backTo="/beds"
+        backLabel="Back to Beds"
+        actions={
+          <Link to="/bed/createbedcategory" className="hms-btn-primary text-xs">
+            <FiPlus className="w-4 h-4" />
+            Add Bed Category
+          </Link>
+        }
+      />
+
+      {categories.length === 0 ? (
+        <EmptyState
+          title="No Bed Categories Found"
+          description="Create ward categories such as ICU, CCU, Private Cabin, or General Ward."
+          action={
+            <Link to="/bed/createbedcategory" className="hms-btn-primary">
+              Add Category
+            </Link>
+          }
+        />
+      ) : (
+        <div className="hms-card overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse">
+              <thead>
+                <tr className="bg-slate-50/80 border-b border-slate-100 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                  <th className="py-3 px-4">#</th>
+                  <th className="py-3 px-4">Category Name</th>
+                  <th className="py-3 px-4 hidden md:table-cell">Description</th>
+                  <th className="py-3 px-4">Daily Tariff</th>
+                  <th className="py-3 px-4 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 text-sm">
+                {categories.map((category, i) => (
+                  <BedCategoryRow
+                    key={category._id}
+                    category={category}
+                    i={i}
+                    refetch={refetch}
+                    setRefetch={setRefetch}
+                  />
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

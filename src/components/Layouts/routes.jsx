@@ -59,267 +59,82 @@ const router = createBrowserRouter([
     path: "/",
     element: (
       <PrivateRoute>
-        <DashBoardLayouts></DashBoardLayouts>
+        <DashBoardLayouts />
       </PrivateRoute>
     ),
     children: [
-      {
-        path: "/",
-        element: (
-          <DashBoard>
-            <DashBoardLayouts></DashBoardLayouts>
-          </DashBoard>
-        ),
-      },
-
-      {
-        path: "/patients",
-        element: <AllPatients></AllPatients>,
-      },
-      {
-        path: "/doctors",
-        element: <Doctors></Doctors>,
-      },
-      {
-        path: "/signup",
-        element: <Register></Register>,
-      },
-      {
-        path: "/addapatient",
-        element: <AddAPatient></AddAPatient>,
-      },
-      {
-        path: "/user/profile",
-        element: <UserProfile></UserProfile>,
-      },
-      {
-        path: "/alluser",
-        element: <AllUser></AllUser>,
-      },
-
-      {
-        path: "/appointment",
-        element: <AllApointments></AllApointments>,
-      },
-      {
-        path: "/appointment/:id",
-        element: <Appointment></Appointment>,
-      },
-      {
-        path: "/myappointment",
-        element: <MyAppointments></MyAppointments>,
-      },
-      {
-        path: "/updatepresciption/:id",
-        element: <UpdatePresciption></UpdatePresciption>,
-      },
-      {
-        path: "/createinvoice/:patientId",
-        element: <CreateInvoice></CreateInvoice>,
-      },
-
-      {
-        path: "/allinvoice",
-        element: <AllInvoice></AllInvoice>,
-      },
-      {
-        path: "/categories",
-        element: <AllCategories></AllCategories>,
-      },
-      {
-        path: "/category/:categoryId",
-        element: <CategoryDetails></CategoryDetails>,
-      },
-      {
-        path: "/category/update/:categoryId",
-        element: <UpdateCategory></UpdateCategory>,
-      },
-      {
-        path: "/subCategory/new/:categoryId",
-        element: <CreateSubCategory></CreateSubCategory>,
-      },
-      {
-        path: "/subCategory/:categoryId",
-        element: <SubCatDetails></SubCatDetails>,
-      },
-      {
-        path: "/subCategory/update/:categoryId",
-        element: <UpdateSubCat></UpdateSubCat>,
-      },
-
-      {
-        path: "/testName/new/:categoryId",
-        element: <CreateTestName></CreateTestName>,
-      },
-      {
-        path: "/testName/update/:categoryId",
-        element: <UpdateTestName></UpdateTestName>,
-      },
-      {
-        path: "/tests",
-        element: <AllTest></AllTest>,
-      },
-      {
-        path: "/test/:testId",
-        element: <UpdateTest></UpdateTest>,
-      },
-      {
-        path: "/testDetails/:testId",
-        element: <TestDetails></TestDetails>,
-      },
-
-      {
-        path: "/category/new",
-        element: <CreateInvoiceCategory></CreateInvoiceCategory>,
-      },
-
-      {
-        path: "/expense/all",
-        element: <AllExpense></AllExpense>,
-      },
-
-      {
-        path: "/expense/new",
-        element: <CreateExpense></CreateExpense>,
-      },
-
-      {
-        path: "/expense/:expenseId",
-        element: <ExpenseDetails></ExpenseDetails>,
-      },
-
-      {
-        path: "/expense/update/:expenseId",
-        element: <UpdateExpense></UpdateExpense>,
-      },
-
-      {
-        path: "/expense/category/all",
-        element: <AllExpenseCategories></AllExpenseCategories>,
-      },
-
-      {
-        path: "/expense/category/new",
-        element: <CreateExpCat></CreateExpCat>,
-      },
-
-      {
-        path: "/expense/category/:categoryId",
-        element: <ExpCatDetails></ExpCatDetails>,
-      },
-
-      {
-        path: "/expense/category/update/:categoryId",
-        element: <UpdateExpCat></UpdateExpCat>,
-      },
-      {
-        path: "/bed/new",
-        element: <CreateBed></CreateBed>,
-      },
-      {
-        path: `/admit/:patientId`,
-        element: <AdmitPatient></AdmitPatient>,
-      },
-      {
-        path: "/beds",
-        element: <AllBed></AllBed>,
-      },
-
-      {
-        path: "/beds/category",
-        element: <AllBedCategories></AllBedCategories>,
-      },
-
-      {
-        path: "/payment/invoice/:invoiceId",
-        element: <InvoicePage></InvoicePage>,
-      },
-      {
-        path: "/payment/invoice/createinvoice",
-        element: <CreateInvoice></CreateInvoice>,
-      },
-      {
-        path: "/user/updatepassword",
-        element: <UpdatePassword></UpdatePassword>,
-      },
-      {
-        path: "/bed/createbedcategory",
-        element: <CreateBedCategory></CreateBedCategory>,
-      },
-      {
-        path: "/bed/updatecategory/:id",
-        element: <UpdateBedCategory></UpdateBedCategory>,
-      },
-      {
-        path: "/bed/details/:id",
-        element: <BedDetails></BedDetails>,
-      },
-      {
-        path: "/bed/update/:id",
-        element: <UpdateBed></UpdateBed>,
-      },
-
-      {
-        path: "pc/invoice/:invoiceId",
-        element: <PCInvoice></PCInvoice>,
-      },
-
-      // pc related api's
-      {
-        path: "/pc",
-        element: <AllPc></AllPc>,
-      },
-      {
-        path: "/pc/new",
-        element: <RegisterPc></RegisterPc>,
-      },
-      {
-        path: "/pc/update/:id",
-        element: <UpdatePc></UpdatePc>,
-      },
-      {
-        path: "/pc/details/:id",
-        element: <PcDetails></PcDetails>,
-      },
-      {
-        path: "/*",
-        element: <ErrorPage></ErrorPage>,
-      },
+      { path: "/", element: <DashBoard /> },
+      { path: "/patients", element: <AllPatients /> },
+      { path: "/doctors", element: <Doctors /> },
+      { path: "/signup", element: <Register /> },
+      { path: "/addapatient", element: <AddAPatient /> },
+      { path: "/user/profile", element: <UserProfile /> },
+      { path: "/alluser", element: <AllUser /> },
+      { path: "/appointment", element: <AllApointments /> },
+      { path: "/appointment/:id", element: <Appointment /> },
+      { path: "/myappointment", element: <MyAppointments /> },
+      { path: "/updatepresciption/:id", element: <UpdatePresciption /> },
+      { path: "/createinvoice/:patientId", element: <CreateInvoice /> },
+      { path: "/payment/invoice/createinvoice", element: <CreateInvoice /> },
+      { path: "/allinvoice", element: <AllInvoice /> },
+      { path: "/payment/invoice/:invoiceId", element: <InvoicePage /> },
+      { path: "/categories", element: <AllCategories /> },
+      { path: "/category/new", element: <CreateInvoiceCategory /> },
+      { path: "/category/:categoryId", element: <CategoryDetails /> },
+      { path: "/category/update/:categoryId", element: <UpdateCategory /> },
+      { path: "/subCategory/new/:categoryId", element: <CreateSubCategory /> },
+      { path: "/subCategory/:categoryId", element: <SubCatDetails /> },
+      { path: "/subCategory/update/:categoryId", element: <UpdateSubCat /> },
+      { path: "/testName/new/:categoryId", element: <CreateTestName /> },
+      { path: "/testName/update/:categoryId", element: <UpdateTestName /> },
+      { path: "/tests", element: <AllTest /> },
+      { path: "/test/:testId", element: <UpdateTest /> },
+      { path: "/testDetails/:testId", element: <TestDetails /> },
+      { path: "/expense/all", element: <AllExpense /> },
+      { path: "/expense/new", element: <CreateExpense /> },
+      { path: "/expense/category/all", element: <AllExpenseCategories /> },
+      { path: "/expense/category/new", element: <CreateExpCat /> },
+      { path: "/expense/category/update/:categoryId", element: <UpdateExpCat /> },
+      { path: "/expense/category/:categoryId", element: <ExpCatDetails /> },
+      { path: "/expense/update/:expenseId", element: <UpdateExpense /> },
+      { path: "/expense/:expenseId", element: <ExpenseDetails /> },
+      { path: "/bed/new", element: <CreateBed /> },
+      { path: "/admit/:patientId", element: <AdmitPatient /> },
+      { path: "/beds", element: <AllBed /> },
+      { path: "/beds/category", element: <AllBedCategories /> },
+      { path: "/bed/createbedcategory", element: <CreateBedCategory /> },
+      { path: "/bed/updatecategory/:id", element: <UpdateBedCategory /> },
+      { path: "/bed/details/:id", element: <BedDetails /> },
+      { path: "/bed/update/:id", element: <UpdateBed /> },
+      { path: "/user/updatepassword", element: <UpdatePassword /> },
+      { path: "/pc/invoice/:invoiceId", element: <PCInvoice /> },
+      { path: "/pc", element: <AllPc /> },
+      { path: "/pc/new", element: <RegisterPc /> },
+      { path: "/pc/update/:id", element: <UpdatePc /> },
+      { path: "/pc/details/:id", element: <PcDetails /> },
+      { path: "/*", element: <ErrorPage /> },
     ],
   },
   {
     path: "/user",
-    element: <Main></Main>,
-    children: [
-      {
-        path: "/user/login",
-        element: <Login></Login>,
-      },
-    ],
+    element: <Main />,
+    children: [{ path: "/user/login", element: <Login /> }],
   },
   {
     path: "/patient",
-    element: <Main></Main>,
+    element: <Main />,
     children: [
-      {
-        path: "/patient/newpatientprofile/:id",
-        element: <NewPatientProfile></NewPatientProfile>,
-      },
+      { path: "/patient/newpatientprofile/:id", element: <NewPatientProfile /> },
     ],
   },
   {
     path: "/qr",
-    element: <Main></Main>,
+    element: <Main />,
     children: [
-      {
-        path: "/qr/newpatientprofile/:id",
-        element: <NewPatientProfile qr></NewPatientProfile>,
-      },
-      {
-        path: "/qr/payment/invoice/:invoiceId",
-        element: <InvoicePage qr></InvoicePage>,
-      },
+      { path: "/qr/newpatientprofile/:id", element: <NewPatientProfile qr /> },
+      { path: "/qr/payment/invoice/:invoiceId", element: <InvoicePage qr /> },
     ],
   },
 ]);
+
 export default router;

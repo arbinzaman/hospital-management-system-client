@@ -1,10 +1,15 @@
-import React, { useEffect, useReducer } from "react";
+import React, { useEffect, useReducer, useState } from "react";
 import { Link } from "react-router-dom";
+import { FiDownload, FiPlus } from "react-icons/fi";
+import { toast } from "react-toastify";
 import useUserData from "../../../Hooks/useUserData";
 import Spinner from "../../../Shared/Spinner";
 import InvoiceRow from "./InvoiceRow";
-import { MdSearch } from "react-icons/md";
-import { toast } from "react-toastify";
+import PageHeader from "../../../Shared/PageHeader";
+import SearchFilterBar from "../../../Shared/SearchFilterBar";
+import Pagination from "../../../Shared/Pagination";
+import EmptyState from "../../../Shared/EmptyState";
+import { apiDownload, apiFetch } from "../../../../services/api";
 
 const initialState = {
   loading: true,
@@ -15,321 +20,211 @@ const initialState = {
   count: 0,
   pageNumber: 1,
   size: 10,
-  dropdown: false,
-  search: null,
+  search: false,
 };
 
 const reducer = (state, action) => {
   switch (action.type) {
-    case "INCREMENT_PAGE_NUMBER":
-      if (state.pageNumber < state.pages) {
-        return { ...state, pageNumber: state.pageNumber + 1 };
-      }
-      return state;
-    case "DECREMENT_PAGE_NUMBER":
-      if (state.pageNumber > 1) {
-        return { ...state, pageNumber: state.pageNumber - 1 };
-      }
-      return state;
     case "SET_LOADING":
+      return { ...state, loading: action.payload };
+    case "SET_DATA":
       return {
         ...state,
+        invoices: action.payload.data || [],
+        count: action.payload.total || 0,
         loading: false,
       };
-    case "SET_INVOICES":
-      return {
-        ...state,
-        invoices: action.payload,
-      };
-    case "SET_COUNT":
-      return {
-        ...state,
-        count: action.payload,
-      };
     case "SET_PAGE_NUMBER":
-      return {
-        ...state,
-        pageNumber: action.payload,
-      };
-    case "SET_SIZE":
-      return {
-        ...state,
-        size: action.payload,
-      };
+      return { ...state, pageNumber: action.payload };
     case "SET_KEY":
-      return {
-        ...state,
-        key: action.payload,
-      };
+      return { ...state, key: action.payload };
     case "SET_VALUE":
-      return {
-        ...state,
-        value: action.payload,
-      };
+      return { ...state, value: action.payload };
     case "SET_REFETCH":
-      return {
-        ...state,
-        refetch: !state.refetch,
-      };
-    case "SET_DROPDOWN":
-      return {
-        ...state,
-        dropdown: action.payload,
-      };
+      return { ...state, refetch: !state.refetch };
     case "SET_SEARCH":
-      return {
-        ...state,
-        search: action.payload,
-      };
+      return { ...state, search: action.payload };
+    case "CLEAR_SEARCH":
+      return { ...state, key: "", value: "", pageNumber: 1, search: false, refetch: !state.refetch };
     default:
       return state;
   }
 };
 
+const FILTER_OPTIONS = [
+  { value: "serialId", label: "Invoice ID" },
+  { value: "patientName", label: "Patient Name" },
+  { value: "paymentCompleted", label: "Payment Status" },
+];
+
+const DROPDOWN_MAP = {
+  paymentCompleted: [
+    { value: "true", label: "Paid" },
+    { value: "false", label: "Due / Unpaid" },
+  ],
+};
+
 const AllInvoice = () => {
-  const { role, loading } = useUserData();
+  const { role, loading: authLoading } = useUserData();
   const [state, dispatch] = useReducer(reducer, initialState);
-  const pages = Math.ceil(state?.count / state?.size);
+  const [exporting, setExporting] = useState(false);
+
+  const isAdmin = role === "super-admin" || role === "admin";
+  const canCreate = isAdmin || role === "receptionist" || role === "accountant";
 
   const handleExport = async () => {
+    setExporting(true);
     try {
-      const response = await fetch(
-        "https://hms-server-uniceh.vercel.app/api/v1/invoice/monthly-invoices",
-        {
-          headers: {
-            Authorization: `Bearer ${localStorage.getItem("LoginToken")}`,
-          },
-        }
-      );
-      const blob = await response.blob();
-      const now = new Date();
       const formatter = new Intl.DateTimeFormat("en", {
         month: "long",
         year: "numeric",
       });
-      const filename = `monthly_report_invoices_${formatter.format(now)}.xlsx`;
-      const url = window.URL.createObjectURL(new Blob([blob]));
-      const link = document.createElement("a");
-      link.href = url;
-      link.setAttribute("download", filename);
-      document.body.appendChild(link);
-      link.click();
-      link.parentNode.removeChild(link);
+      const filename = `monthly_invoices_${formatter.format(new Date()).replace(/\s+/g, "_")}.xlsx`;
+      await apiDownload("/invoice/monthly-invoices", filename);
+      toast.success("Monthly invoice report exported!");
     } catch (error) {
-      console.error(error);
+      toast.error(error.message || "Export failed");
+    } finally {
+      setExporting(false);
     }
   };
 
   useEffect(() => {
-    dispatch({
-      type: "SET_SEARCH",
-      payload: state.key && state.value ? true : false,
-    });
-    fetch(
-      `https://hms-server-uniceh.vercel.app/api/v1/invoice/all-invoices?page=${state.pageNumber}&limit=${state.size}&key=${state.key}&value=${state.value}`,
-      {
-        headers: {
-          Authorization: `Bearer ${localStorage.getItem("LoginToken")}`,
-        },
-      }
-    )
-      .then((res) => res.json())
-      .then((data) => {
-        dispatch({ type: "SET_LOADING" });
-        dispatch({
-          type: "SET_COUNT",
-          payload: data?.total,
-        });
-        dispatch({
-          type: "SET_INVOICES",
-          payload: data?.data,
-        });
+    let active = true;
+    const load = async () => {
+      dispatch({ type: "SET_LOADING", payload: true });
+      dispatch({
+        type: "SET_SEARCH",
+        payload: Boolean(state.key && state.value),
       });
+      const qs = new URLSearchParams({
+        page: state.pageNumber,
+        limit: state.size,
+        key: state.key,
+        value: state.value,
+      });
+      const data = await apiFetch(`/invoice/all-invoices?${qs.toString()}`);
+      if (active) dispatch({ type: "SET_DATA", payload: data || {} });
+    };
+    load();
+    return () => {
+      active = false;
+    };
   }, [state.pageNumber, state.size, state.refetch]);
 
-  // Loading functionality
-  if (state.loading || loading) return <Spinner></Spinner>;
-  else if (state.invoices?.length === 0)
-    return (
-      <>
-        <h2 className="text-tahiti-red text-center mt-60 text-3xl">
-          No Invoice Found
-        </h2>
-        {(state.key || state.value) && (
-          <button
-            onClick={() => {
-              dispatch({ type: "SET_KEY", payload: "" });
-              dispatch({ type: "SET_VALUE", payload: "" });
-              dispatch({ type: "SET_REFETCH" });
-            }}
-            className="lg:my-5 font-semibold p-1 rounded-md btn-ghost block mx-auto bg-tahiti-darkGreen text-tahiti-white px-4"
-          >
-            Go Back to previous page
-          </button>
-        )}
-      </>
-    );
+  if (state.loading || authLoading) return <Spinner label="Loading invoices..." />;
 
   return (
-    <div className="p-10">
-      <h1 className="text-3xl font-bold">Invoices : {state.count}</h1>
-
-      <div className="flex justify-between items-center">
-        {role?.includes("accountant") && (
-          <Link to="/patients">
-            <button className=" lg:my-5 btn btn-xs lg:mr-5 font-semibold px-2 py-1 rounded-md btn-ghost bg-tahiti-darkGreen text-tahiti-white">
-              Add New
-            </button>
-          </Link>
-        )}
-        <button
-          className="btn btn-xs mb-1 bg-tahiti-darkGreen "
-          onClick={handleExport}
-        >
-          Export
-        </button>
-        <div className="flex gap-2 ">
-          <select
-            type="text"
-            name="name"
-            id="name"
-            className="select select-xs focus:outline-none bg-tahiti-primary w-48 font-bold text-tahiti-white max-w-xs"
-            onChange={(event) => {
-              dispatch({ type: "SET_KEY", payload: event.target.value });
-
-              if (event.target.value === "paymentCompleted")
-                dispatch({ type: "SET_DROPDOWN", payload: true });
-              else dispatch({ type: "SET_DROPDOWN", payload: false });
-            }}
-          >
-            <option disabled selected>
-              Select
-            </option>
-            <option className="cursor-pointer" value={"serialId"}>
-              Serial ID{" "}
-            </option>
-            <option className="cursor-pointer" value={"paymentCompleted"}>
-              Status
-            </option>
-          </select>
-          {state.dropdown ? (
-            <select
-              type="text"
-              className="select select-xs select-bordered focus:outline-none bg-tahiti-white font-bold w-48"
-              onChange={(event) =>
-                dispatch({ type: "SET_VALUE", payload: event.target.value })
-              }
-            >
-              <option disabled selected>
-                Select
-              </option>
-              <option className="cursor-pointer" value={"false"}>
-                Unpaid{" "}
-              </option>
-              <option className="cursor-pointer" value={"true"}>
-                Paid
-              </option>
-            </select>
-          ) : (
-            <input
-              type="text"
-              name="value"
-              id="value"
-              onChange={(e) =>
-                dispatch({ type: "SET_VALUE", payload: e.target.value })
-              }
-              className="input input-info input-xs w-48 focus:outline-none"
-            />
-          )}
-          <button
-            onClick={() => {
-              if (state.key && state.value) dispatch({ type: "SET_REFETCH" });
-              else toast.error("Please select from options to search");
-            }}
-            type="submit"
-            className="btn btn-xs"
-          >
-            <MdSearch className="cursor-pointer mx-auto" />
-          </button>
-        </div>
-      </div>
-
-      <div className="overflow-x-auto text-sm">
-        {state.search && (
-          <p className="mb-2">
-            Showing results for invoices with <b>{state.key}</b> of{" "}
-            <b>{state.value}</b>{" "}
+    <div>
+      <PageHeader
+        title="Billing & Invoices"
+        count={state.count}
+        subtitle="Track patient bills, partial dues, QR receipts, and monthly financial reports"
+        actions={
+          <>
             <button
-              className="btn btn-xs bg-tahiti-grey text-tahiti-red"
-              onClick={() => {
-                dispatch({ type: "SET_KEY", payload: "" });
-                dispatch({ type: "SET_VALUE", payload: "" });
-                dispatch({ type: "SET_REFETCH" });
-              }}
+              type="button"
+              disabled={exporting}
+              onClick={handleExport}
+              className="hms-btn-outline text-xs"
             >
-              X
-            </button>{" "}
-          </p>
-        )}
-        <table className="table w-full bg-tahiti-white">
-          <thead>
-            <tr>
-              <th className="text-center">Sl</th>
-              <th>Invoice ID</th>
-              <th className="text-center">Patient</th>
-              <th className="text-center">Payment Date</th>
-              <th className="text-center">Due Amount</th>
-              <th className="text-center">Grand Total</th>
-              <th className="text-center">Status</th>
-              <th className="text-center">Details</th>
-              {(role?.includes("super-admin") || role?.includes("admin")) && (
-                <th className="text-center">Delete</th>
-              )}
-            </tr>
-          </thead>
-          <tbody>
-            {state.invoices?.map((patient, i) => (
-              <InvoiceRow
-                key={patient._id}
-                invoice={patient}
-                i={i}
-                role={role}
-                refetch={state.refetch}
-                setRefetch={() => dispatch({ type: "SET_REFETCH" })}
-              ></InvoiceRow>
-            ))}
-          </tbody>
-        </table>
-      </div>
+              <FiDownload className="w-4 h-4" />
+              {exporting ? "Exporting..." : "Export Monthly Report"}
+            </button>
+            {canCreate && (
+              <Link to="/payment/invoice/createinvoice" className="hms-btn-primary text-xs">
+                <FiPlus className="w-4 h-4" />
+                Create Invoice
+              </Link>
+            )}
+          </>
+        }
+      />
 
-      {/* Pagination Button */}
-      <div className="flex flex-col items-center mt-5 mb-5 text-xl">
-        <span className="text-sm text-gray-700 dark:text-gray-400">
-          Showing Page{" "}
-          <span className="font-semibold text-gray-900 dark:text-white">
-            {state.pageNumber}
-          </span>
-          <span className="font-semibold text-gray-900 dark:text-white"></span>{" "}
-          of{" "}
-          <span className="font-semibold text-gray-900 dark:text-white">
-            {pages}
-          </span>{" "}
-          Pages
-        </span>
-        <div className="inline-flex mt-2 xs:mt-0">
-          <button
-            onClick={() => dispatch({ type: "DECREMENT_PAGE_NUMBER" })}
-            className="px-4 py-2 text-sm font-medium bg-tahiti-primary text-tahiti-white rounded-l  dark:hover:bg-tahiti-darkGreen dark:hover:text-tahiti-white"
-          >
-            Prev
-          </button>
-          <button
-            onClick={() => dispatch({ type: "INCREMENT_PAGE_NUMBER" })}
-            className="px-4 py-2 text-sm font-medium bg-tahiti-primary text-tahiti-white   border-0 border-l  rounded-r dark:hover:bg-tahiti-darkGreen dark:hover:text-tahiti-white"
-          >
-            Next
-          </button>
+      <div className="hms-card overflow-hidden">
+        <div className="p-4 border-b border-slate-100">
+          <SearchFilterBar
+            options={FILTER_OPTIONS}
+            dropdownMap={DROPDOWN_MAP}
+            selectedKey={state.key}
+            value={state.value}
+            onKeyChange={(val) => dispatch({ type: "SET_KEY", payload: val })}
+            onValueChange={(val) => dispatch({ type: "SET_VALUE", payload: val })}
+            onSearch={() => {
+              dispatch({ type: "SET_PAGE_NUMBER", payload: 1 });
+              dispatch({ type: "SET_REFETCH" });
+            }}
+            onClear={() => dispatch({ type: "CLEAR_SEARCH" })}
+            isActiveSearch={state.search}
+            placeholder="Search invoices..."
+          />
         </div>
+
+        {state.invoices.length === 0 ? (
+          <div className="p-6">
+            <EmptyState
+              title="No Invoices Found"
+              description={
+                state.search
+                  ? "No invoices matched your search filter."
+                  : "Create your first patient billing invoice."
+              }
+              action={
+                state.search ? (
+                  <button
+                    onClick={() => dispatch({ type: "CLEAR_SEARCH" })}
+                    className="hms-btn-dark"
+                  >
+                    Clear Filter
+                  </button>
+                ) : (
+                  canCreate && (
+                    <Link to="/payment/invoice/createinvoice" className="hms-btn-primary">
+                      Create Invoice
+                    </Link>
+                  )
+                )
+              }
+            />
+          </div>
+        ) : (
+          <>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="bg-slate-50/80 border-b border-slate-100 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                    <th className="py-3 px-4">#</th>
+                    <th className="py-3 px-4">Invoice ID</th>
+                    <th className="py-3 px-4">Patient</th>
+                    <th className="py-3 px-4 hidden md:table-cell">Date</th>
+                    <th className="py-3 px-4">Grand Total</th>
+                    <th className="py-3 px-4">Due</th>
+                    <th className="py-3 px-4">Status</th>
+                    <th className="py-3 px-4 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 text-sm">
+                  {state.invoices.map((invoice, i) => (
+                    <InvoiceRow
+                      key={invoice._id}
+                      invoice={invoice}
+                      i={(state.pageNumber - 1) * state.size + i}
+                      isAdmin={isAdmin}
+                      setRefetch={() => dispatch({ type: "SET_REFETCH" })}
+                    />
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            <Pagination
+              page={state.pageNumber}
+              totalCount={state.count}
+              pageSize={state.size}
+              onPageChange={(p) => dispatch({ type: "SET_PAGE_NUMBER", payload: p })}
+            />
+          </>
+        )}
       </div>
     </div>
   );

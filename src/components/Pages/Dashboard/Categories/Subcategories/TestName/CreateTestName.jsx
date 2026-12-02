@@ -1,107 +1,90 @@
 import React, { useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 import { toast } from "react-toastify";
-import { BsFillArrowLeftCircleFill } from "react-icons/bs";
+import { FiPlus } from "react-icons/fi";
+import PageHeader from "../../../../../Shared/PageHeader";
+import { apiFetch } from "../../../../../../services/api";
 
 const CreateTestName = () => {
-  const [loading, setLoading] = useState(null);
+  const [loading, setLoading] = useState(false);
   const { categoryId } = useParams();
   const navigate = useNavigate();
 
-  const handleSubmit = (event) => {
-    setLoading(true);
-
+  const handleSubmit = async (event) => {
     event.preventDefault();
     const form = event.target;
-    const name = form.name.value;
-    const normalValue = form.normalValue.value;
-    const subCategory = categoryId;
+    const name = form.name.value.trim();
+    const normalValue = form.normalValue.value.trim();
+    if (!name) return toast.error("Please enter a parameter name.");
 
-    const createInvoiceCategoryData = {
-      name, subCategory, normalValue
-    };
-
-    // return console.log(createInvoiceCategoryData);
-    fetch(`https://hms-server-uniceh.vercel.app/api/v1/test_name/create`, {
-      method: "POST",
-      headers: {
-        "content-type": "application/json",
-        Authorization: `Bearer ${localStorage.getItem("LoginToken")}`,
-      },
-      body: JSON.stringify(createInvoiceCategoryData),
-    })
-      .then((res) => res.json())
-      .then((result) => {
-        setLoading(false);
-        console.log(result);
-        if (result.status === "success") {
-          toast.success(result.message);
-          navigate(`/subCategory/${categoryId}`);
-        } else {
-          toast.error(result.error);
-        }
-      })
-      .catch((error) => {
-        form.reset();
-        setLoading(false);
-        toast.error(error);
+    setLoading(true);
+    try {
+      const result = await apiFetch("/test_name/create", {
+        method: "POST",
+        body: JSON.stringify({ name, normalValue, subCategory: categoryId }),
       });
+      if (result.status === "success") {
+        toast.success(result.message);
+        navigate(`/subCategory/${categoryId}`);
+      } else {
+        toast.error(result.error || "Failed to add parameter");
+      }
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
-    <>
-      <Link to={`/subCategory/${categoryId}`}>
-        <p className="m-5 ml-20 flex gap-2 items-center hover:text-tahiti-primary transition-colors">
-          <BsFillArrowLeftCircleFill className="scale-125"></BsFillArrowLeftCircleFill>
-          Go Back
-        </p>
-      </Link>
-      <div className="mx-20 p-10 bg-tahiti-white border border-tahiti-cyan rounded-md">
-        <form
-          onSubmit={handleSubmit}
-          action=""
-          class="container flex flex-col mx-auto space-y-12"
-        >
-          <h1 className="text-3xl font-semibold text-tahiti-primary text-center">
-            Create Test Name
-          </h1>
-          <fieldset class="grid grid-cols-2 gap-6 rounded-md justify-items-center">
-            <div className="col-span-full flex w-1/2 sm:col-span-3">
-              <p className="text-xl font-medium w-1/4">Name: </p>
-              <input
-                id="name"
-                type="text"
-                className="w-3/4 rounded-md border p-1 "
-              />
-            </div>
-            <div className="col-span-full flex w-1/2 sm:col-span-3">
-              <div class="w-1/4">
-                <p className="text-xl font-medium">Normal Value: </p>
-              </div>
-              <input
-                id="normalValue"
-                type="text"
-                className="w-3/4 rounded-md border p-1 "
-              />
-            </div>
-            <button
-              type="submit"
-              className="btn btn-ghost btn-sm w-1/4 bg-tahiti-primary col-span-2"
-            >
-              {loading ? (
-                <img
-                  src="/assets/loading.png"
-                  className="w-6 mx-8 animate-spin"
-                  alt=""
-                />
-              ) : (
-                "Submit"
-              )}
-            </button>
-          </fieldset>
-        </form>
-      </div>
-    </>
+    <div className="max-w-2xl mx-auto">
+      <PageHeader
+        title="Add Lab Parameter"
+        backTo={`/subCategory/${categoryId}`}
+        backLabel="Back to Sub-Category"
+      />
+
+      <form onSubmit={handleSubmit} className="hms-card p-5 sm:p-8 space-y-5">
+        <div>
+          <label htmlFor="name" className="hms-label">
+            Parameter Name *
+          </label>
+          <input
+            id="name"
+            name="name"
+            type="text"
+            required
+            placeholder="e.g., Serum Ferritin"
+            className="hms-input"
+          />
+        </div>
+
+        <div>
+          <label htmlFor="normalValue" className="hms-label">
+            Reference Normal Range
+          </label>
+          <input
+            id="normalValue"
+            name="normalValue"
+            type="text"
+            placeholder="e.g., 24 - 336 ng/mL"
+            className="hms-input"
+          />
+        </div>
+
+        <div className="flex justify-end gap-3 pt-2">
+          <button
+            type="button"
+            onClick={() => navigate(`/subCategory/${categoryId}`)}
+            className="hms-btn-outline"
+          >
+            Cancel
+          </button>
+          <button type="submit" disabled={loading} className="hms-btn-primary">
+            <FiPlus className="w-4 h-4" />
+            {loading ? "Adding..." : "Add Parameter"}
+          </button>
+        </div>
+      </form>
+    </div>
   );
 };
 

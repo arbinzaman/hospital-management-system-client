@@ -1,20 +1,22 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { NavLink, useParams } from "react-router-dom";
 import { toast } from "react-toastify";
+import { saveAs } from "file-saver";
+import jsPDF from "jspdf";
+import html2canvas from "html2canvas";
+import { useReactToPrint } from "react-to-print";
+import { FaDownload, FaEdit, FaPrint } from "react-icons/fa";
 import Spinner from "../../../Shared/Spinner";
+import PageHeader from "../../../Shared/PageHeader";
 import formatDate from "../../../../utils/formatDate";
 import MainTestDetails from "./MainTestDetails";
 import DescDetails from "./DescDetails";
 import FileTestDetails from "./FileTestDetails";
-import { saveAs } from "file-saver";
-import { useRef } from "react";
-import jsPDF from "jspdf";
-import html2canvas from "html2canvas";
-import { useReactToPrint } from "react-to-print";
+import { apiFetch } from "../../../../services/api";
 
 const TestDetails = () => {
-  const [test, setTest] = useState({});
-  const [loading, setLoading] = useState(null);
+  const [test, setTest] = useState(null);
+  const [loading, setLoading] = useState(true);
   const [downloading, setDownloading] = useState(false);
 
   const { testId } = useParams();
@@ -22,136 +24,169 @@ const TestDetails = () => {
 
   const handlePrint = useReactToPrint({
     content: () => reportRef.current,
+    documentTitle: `UNIECH-HMS-LabReport-${test?.serialId || testId}`,
   });
 
   useEffect(() => {
-    setLoading(true);
-    fetch(`https://hms-server-uniceh.vercel.app/api/v1/test/${testId}`)
-      .then((response) => response.json())
-      .then((result) => {
-        if (result.status === "success") {
-          console.log(result.data);
-          setTest(result.data);
-        } else {
-          toast.error(result.error);
+    let active = true;
+    const load = async () => {
+      setLoading(true);
+      try {
+        const result = await apiFetch(`/test/${testId}`);
+        if (active) {
+          if (result.status === "success") {
+            setTest(result.data);
+          } else {
+            toast.error(result.error || "Test not found");
+          }
         }
-        setLoading(false);
-      });
-  }, []);
-
-  if (loading) return <Spinner></Spinner>;
+      } finally {
+        if (active) setLoading(false);
+      }
+    };
+    load();
+    return () => {
+      active = false;
+    };
+  }, [testId]);
 
   const handleDownload = async () => {
     setDownloading(true);
+    const patientName = (test?.patient?.name || "Patient").replace(/\s+/g, "-");
+    const testName = (test?.category?.name || "Report").replace(/\s+/g, "-");
 
-    if (test?.file_url) {
-      const patientName = test?.patient?.name;
-      const testName = test?.category?.name;
-
-      const response = await fetch(test?.file_url, {
-        method: "GET",
-        headers: {
-          "Content-Type": "application/pdf",
-        },
-      });
-
-      const fileBlob = await response.blob();
-      saveAs(fileBlob, `${patientName}-${testName}-report.pdf`);
-    } else {
-      const capture = document.getElementById("report");
-
-      html2canvas(capture).then((canvas) => {
+    try {
+      if (test?.file_url) {
+        const response = await fetch(test.file_url);
+        const fileBlob = await response.blob();
+        saveAs(fileBlob, `${patientName}-${testName}-report.pdf`);
+      } else if (reportRef.current) {
+        const canvas = await html2canvas(reportRef.current, {
+          scale: 2,
+          useCORS: true,
+          backgroundColor: "#ffffff",
+        });
         const imgData = canvas.toDataURL("image/png");
-        const doc = new jsPDF("P", "mm", "a4");
-        const width = doc.internal.pageSize.getWidth();
-        const height = doc.internal.pageSize.getHeight();
-        doc.addImage(imgData, "PNG", 0, 0, width, height);
-        doc.save(`${test?.patient?.name}-${test?.category?.name}-report.pdf`);
-      });
+        const doc = new jsPDF("p", "mm", "a4");
+        const pageWidth = doc.internal.pageSize.getWidth();
+        const margin = 10;
+        const imgWidth = pageWidth - margin * 2;
+        const imgHeight = (canvas.height * imgWidth) / canvas.width;
+        doc.addImage(imgData, "PNG", margin, margin, imgWidth, imgHeight);
+        doc.save(`${patientName}-${testName}-report.pdf`);
+      }
+    } catch {
+      toast.error("Unable to generate PDF report.");
+    } finally {
+      setDownloading(false);
     }
-    setDownloading(false);
   };
 
+  if (loading) return <Spinner label="Loading clinical report..." />;
+  if (!test) return null;
+
   return (
-    <div className="mx-20 my-10">
-      <div className="p-4" id="report" ref={reportRef}>
-        <div className="grid grid-cols-3 gap-x-4 italic border p-2 mb-6 pb-4">
+    <div className="max-w-4xl mx-auto">
+      <PageHeader
+        title="Laboratory Report"
+        subtitle={`Serial #${test.serialId} • ${test?.category?.name}`}
+        backTo="/tests"
+        backLabel="Back to Lab Tests"
+        actions={
+          <>
+            <NavLink to={`/test/${testId}`} className="hms-btn-primary text-xs">
+              <FaEdit className="w-3.5 h-3.5" />
+              Update Results
+            </NavLink>
+            <button
+              type="button"
+              disabled={downloading}
+              onClick={handleDownload}
+              className="hms-btn-dark text-xs"
+            >
+              <FaDownload className="w-3.5 h-3.5" />
+              {downloading ? "Exporting..." : "Download PDF"}
+            </button>
+            <button
+              type="button"
+              onClick={handlePrint}
+              className="hms-btn-outline text-xs"
+            >
+              <FaPrint className="w-3.5 h-3.5" />
+              Print
+            </button>
+          </>
+        }
+      />
+
+      <div className="hms-card p-5 sm:p-8 bg-white" id="report" ref={reportRef}>
+        {/* Clinical Letterhead */}
+        <div className="border-b-2 border-emerald-500 pb-4 mb-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
           <div>
-            <div className="flex justify-between">
-              <p>ID no: </p>
-              <p>{test?.serialId}</p>
-            </div>
-            <div className="flex justify-between">
-              <p>Patient's Name: </p>
-              <p>{test?.patient?.name}</p>
-            </div>
-            <div className="flex justify-between">
-              <p>Referred By: </p>
-              <p>{test?.invoiceId?.referredBy?.name || "Self"}</p>
-            </div>
+            <h2 className="text-xl font-extrabold text-tahiti-darkGreen">
+              <span className="text-emerald-600">UNIECH</span> HMS Diagnostics
+            </h2>
+            <p className="text-xs text-slate-500">
+              Accredited Clinical Pathology & Imaging Division
+            </p>
           </div>
-          <div>
-            <div className="flex justify-between">
-              <p>Specimen: </p>
-              <p className="capitalize">{test?.category?.nature}</p>
-            </div>
-          </div>
-          <div>
-            <div className="flex justify-between">
-              <p>Recieving Date: </p>
-              <p className="capitalize">{formatDate(test?.createdAt)}</p>
-            </div>
-            <div className="flex justify-between">
-              <p>Age: </p>
-              <p>{test?.patient?.age}years</p>
-            </div>
-            <div className="flex justify-between">
-              <p>Sex: </p>
-              <p>{test?.patient?.gender}</p>
-            </div>
+          <div className="sm:text-right text-xs text-slate-500">
+            <p className="font-mono font-bold text-slate-800">
+              Report #{test.serialId}
+            </p>
+            <p>Receiving Date: {formatDate(test.createdAt)}</p>
           </div>
         </div>
-        <h1 className="text-3xl pb-2 text-center mb-4 border w-fit mx-auto px-2 py-1 italic font-semibold">
+
+        {/* Patient & Specimen Meta */}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 p-4 rounded-xl bg-slate-50 border border-slate-200/80 mb-6 text-xs sm:text-sm">
+          <div className="space-y-1">
+            <p className="text-slate-500">
+              Patient:{" "}
+              <strong className="text-slate-900">{test?.patient?.name}</strong>
+            </p>
+            <p className="text-slate-500">
+              Patient ID:{" "}
+              <strong className="font-mono text-slate-800">
+                {test?.patient?.serialId}
+              </strong>
+            </p>
+          </div>
+          <div className="space-y-1">
+            <p className="text-slate-500">
+              Specimen:{" "}
+              <strong className="capitalize text-slate-900">
+                {test?.category?.nature || "N/A"}
+              </strong>
+            </p>
+            <p className="text-slate-500">
+              Referred By:{" "}
+              <strong className="text-slate-800">
+                {test?.invoiceId?.referredBy?.name || "Self"}
+              </strong>
+            </p>
+          </div>
+          <div className="space-y-1">
+            <p className="text-slate-500">
+              Age:{" "}
+              <strong className="text-slate-900">
+                {test?.patient?.age} years
+              </strong>
+            </p>
+            <p className="text-slate-500">
+              Gender:{" "}
+              <strong className="text-slate-900">{test?.patient?.gender}</strong>
+            </p>
+          </div>
+        </div>
+
+        <h3 className="text-lg sm:text-xl font-extrabold text-center text-tahiti-darkGreen mb-5 pb-2 border-b border-slate-100">
           {test?.category?.name}
-        </h1>
-        {test?.category?.type === "main" && (
-          <MainTestDetails test={test}></MainTestDetails>
-        )}
-        {test?.category?.type === "description" && (
-          <DescDetails test={test}></DescDetails>
-        )}
-      </div>
+        </h3>
 
-      {test?.category?.type === "file" && (
-        <FileTestDetails test={test}></FileTestDetails>
-      )}
-
-      <div className="flex gap-4 justify-center">
-        <NavLink to={`/test/${testId}`}>
-          <button className="btn btn-sm bg-tahiti-primary border-0 mt-4">
-            Update
-          </button>
-        </NavLink>
-        <button
-          onClick={handleDownload}
-          className="btn btn-sm bg-tahiti-mainBlue border-0 mt-4"
-        >
-          {downloading ? (
-            <img className="w-4 animate-spin" src="/assets/loading.png" />
-          ) : (
-            "Download Report"
-          )}
-        </button>
-        <button
-          onClick={handlePrint}
-          className="btn btn-sm bg-tahiti-mainBlue border-0 mt-4"
-        >
-          {downloading ? (
-            <img className="w-4 animate-spin" src="/assets/loading.png" />
-          ) : (
-            "Print Report"
-          )}
-        </button>
+        {test?.category?.type === "main" && <MainTestDetails test={test} />}
+        {test?.category?.type === "description" && <DescDetails test={test} />}
+        {test?.category?.type === "file" && <FileTestDetails test={test} />}
       </div>
     </div>
   );

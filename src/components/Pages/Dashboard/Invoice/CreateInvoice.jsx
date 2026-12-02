@@ -1,75 +1,107 @@
-import React, { useEffect, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
-import { FaTrash } from "react-icons/fa";
-import { BiCheck } from "react-icons/bi";
-import { FaPlus } from "react-icons/fa";
-import { useReducer } from "react";
-import Spinner from "../../../Shared/Spinner";
-import { initialState, reducer } from "./reducer";
+import React, { useEffect, useReducer, useState } from "react";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import { FaPlus, FaReceipt, FaTrash } from "react-icons/fa";
 import { toast } from "react-toastify";
+import Spinner from "../../../Shared/Spinner";
+import PageHeader from "../../../Shared/PageHeader";
+import { initialState, reducer } from "./reducer";
+import { apiFetch } from "../../../../services/api";
+import { formatCurrency } from "../../../../utils/formatDate";
 
 const CreateInvoice = () => {
   const [state, dispatch] = useReducer(reducer, initialState);
-
-  const { patientId } = useParams();
+  const { patientId: routePatientId } = useParams();
+  const [selectedPatientId, setSelectedPatientId] = useState(routePatientId || "");
+  const [selectedMainCat, setSelectedMainCat] = useState("");
   const navigate = useNavigate();
 
-  const baseUrl = "https://hms-server-uniceh.vercel.app/api/v1";
+  useEffect(() => {
+    let active = true;
+    const loadBase = async () => {
+      dispatch({ type: "SET_LOADING", payload: true });
+      try {
+        const requests = [
+          apiFetch("/category/all"),
+          apiFetch("/user/all-doctors?limit=200"),
+          apiFetch("/pc/all?limit=200"),
+          routePatientId
+            ? apiFetch(`/patient/${routePatientId}`)
+            : apiFetch("/patient/all-patient?limit=200"),
+        ];
+        const [cats, docs, pcs, patRes] = await Promise.all(requests);
+        if (!active) return;
+        dispatch({ type: "SET_MAIN_CATEGORIES", payload: cats?.data || [] });
+        dispatch({ type: "SET_DOCTORS", payload: docs?.data || [] });
+        dispatch({ type: "SET_PCS", payload: pcs?.data || [] });
+        if (routePatientId) {
+          dispatch({ type: "SET_PATIENT", payload: patRes?.data || null });
+          setSelectedPatientId(routePatientId);
+        } else {
+          const list = patRes?.data || [];
+          dispatch({ type: "SET_PATIENTS_LIST", payload: list });
+        }
+      } finally {
+        if (active) dispatch({ type: "SET_LOADING", payload: false });
+      }
+    };
+    loadBase();
+    return () => {
+      active = false;
+    };
+  }, [routePatientId]);
 
-  const fetchData = async (path, successActionType) => {
-    const response = await fetch(`${baseUrl}${path}`, {
-      method: "GET",
-      headers: {
-        Authorization: `Bearer ${localStorage.getItem("LoginToken")}`,
-      },
-    });
-    const data = await response.json();
-    return { successActionType, data: data?.data };
+  const handlePatientSelect = async (pid) => {
+    setSelectedPatientId(pid);
+    if (!pid) {
+      dispatch({ type: "SET_PATIENT", payload: null });
+      return;
+    }
+    const res = await apiFetch(`/patient/${pid}`);
+    dispatch({ type: "SET_PATIENT", payload: res?.data || null });
   };
 
-  useEffect(() => {
-    const fetchDataAsync = async () => {
-      dispatch({ type: "SET_LOADING", payload: true });
+  const fetchSubCategories = async (id) => {
+    setSelectedMainCat(id);
+    dispatch({ type: "SET_SUB_CATEGORIES", payload: [] });
+    if (!id) return;
+    dispatch({ type: "SET_SUB_CAT_LOADING", payload: true });
+    try {
+      const data = await apiFetch(`/category/${id}`);
+      const subs = (data?.data?.subCategories || []).filter(
+        (cat) => !state.tests.some((t) => t._id === cat._id)
+      );
+      dispatch({ type: "SET_SUB_CATEGORIES", payload: subs });
+    } finally {
+      dispatch({ type: "SET_SUB_CAT_LOADING", payload: false });
+    }
+  };
 
-      try {
-        const promises = [
-          fetchData("/category/all", "SET_MAIN_CATEGORIES"),
-          fetchData(`/patient/${patientId}`, "SET_PATIENT"),
-          fetchData("/user/all-doctors?limit=1000", "SET_DOCTORS"),
-          fetchData("/pc/all?limit=1000", "SET_PCS"),
-        ];
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    const pid = routePatientId || selectedPatientId;
+    if (!pid) {
+      toast.error("Please select a patient first.");
+      return;
+    }
+    if (state.total <= 0) {
+      toast.error("Please add at least one lab test or charge.");
+      return;
+    }
 
-        const results = await Promise.all(promises);
-        results.forEach(({ successActionType, data }) => {
-          dispatch({ type: successActionType, payload: data });
-        });
-      } catch (error) {
-        // Handle error
-      }
-
-      dispatch({ type: "SET_LOADING", payload: false });
-    };
-
-    fetchDataAsync();
-  }, [patientId]);
-
-  const handleSubmit = () => {
     dispatch({ type: "SET_CREATING", payload: true });
-
-    const data = {
-      patient: patientId,
+    const payload = {
+      patient: pid,
       tests: state.tests,
       bedding: {
-        bed: state.patient?.bed?._id,
+        bed: state.patient?.bed?._id || null,
         charge: state.beddingCharge,
         days: state.admittedDays,
       },
       medicineCharge: state.medicineCharge,
       serviceCharge: state.serviceCharge,
-      otherCharges: state.customFields.map((field) => ({
-        name: field.name,
-        amount: field.amount,
-      })),
+      otherCharges: state.customFields
+        .filter((f) => f.name.trim() && Number(f.amount) > 0)
+        .map((f) => ({ name: f.name.trim(), amount: Number(f.amount) })),
       sub_total: state.total,
       discount: state.discount,
       VAT: {
@@ -84,647 +116,574 @@ const CreateInvoice = () => {
       grand_total: state.grandTotal,
     };
 
-    fetch(`https://hms-server-uniceh.vercel.app/api/v1/invoice/create/${patientId}`, {
-      method: "POST",
-      headers: {
-        "content-type": "application/json",
-        Authorization: `Bearer ${localStorage.getItem("LoginToken")}`,
-      },
-      body: JSON.stringify(data),
-    })
-      .then((res) => res.json())
-      .then((result) => {
-        dispatch({ type: "CREATING_INVOICE", payload: false })
-        if (result.status === "success") {
-          toast.success(result.message);
-          navigate("/allinvoice");
-        } else {
-          toast.error(result.error);
-        }
-      })
-      .catch((error) => {
-        toast.error(error);
+    try {
+      const result = await apiFetch(`/invoice/create/${pid}`, {
+        method: "POST",
+        body: JSON.stringify(payload),
       });
+      if (result.status === "success") {
+        toast.success(result.message);
+        if (result?.data?._id) {
+          navigate(`/payment/invoice/${result.data._id}`);
+        } else {
+          navigate("/allinvoice");
+        }
+      } else {
+        toast.error(result.error || "Could not create invoice.");
+      }
+    } catch (err) {
+      toast.error(err.message || "Invoice creation failed.");
+    } finally {
+      dispatch({ type: "SET_CREATING", payload: false });
+    }
   };
 
-  const fetchSubCategories = async (id) => {
-    dispatch({ type: "SET_SUB_CATEGORIES", payload: [] });
-    dispatch({ type: "SET_SUB_CAT_LOADING", payload: true });
-    if (id === "Select")
-      return dispatch({ type: "SET_SUB_CAT_LOADING", payload: false });
-    const response = await fetch(
-      `https://hms-server-uniceh.vercel.app/api/v1/category/${id}`,
-      {
-        method: "GET",
-        headers: {
-          Authorization: `Bearer ${localStorage.getItem("LoginToken")}`,
-        },
-      }
-    );
-    const data = await response.json();
+  if (state.loading) return <Spinner label="Preparing billing workspace..." />;
 
-    const filteredSubCategories = data?.data?.subCategories.filter(
-      (category) => {
-        return !state.tests.some((test) => test._id === category._id);
-      }
-    );
-
-    dispatch({
-      type: "SET_SUB_CATEGORIES",
-      payload: filteredSubCategories,
-    });
-    dispatch({ type: "SET_SUB_CAT_LOADING", payload: false });
-  };
-
-  if (state.loading) return <Spinner></Spinner>;
+  const hasItems =
+    state.tests.length > 0 ||
+    state.beddingCharge > 0 ||
+    state.medicineCharge > 0 ||
+    state.serviceCharge > 0 ||
+    state.customFields.some((f) => f.name.trim() && Number(f.amount) > 0);
 
   return (
-    <div className="bg-tahiti-white m-10 shadow-lg rounded-md">
-      <h1 className=" text-tahiti-lightGreen font-bold text-center text-3xl py-4">
-        Create Invoice
-      </h1>
-      <div className="grid grid-cols-2 gap-x-4 px-12">
-        <div className="grid grid-cols-2 gap-x-4">
-          <p>Patient: </p>
-          <p>{state.patient?.name}</p>
-          <p>Phone:</p>
-          <p>{state.patient?.phone}</p>
-          <p>Id:</p>
-          <p>{state.patient?.serialId}</p>
-        </div>
-        <div className="grid grid-cols-2 gap-4">
-          <div className="grid grid-cols-12">
-            <select
-              className="rounded-l-lg border col-span-10 bg-tahiti-primary text-tahiti-white rounded-r-none select select-sm focus:outline-none"
-              onChange={(event) => {
-                const options = event.target.options;
-                for (let i = 0; i < options.length; i++) {
-                  if (options[i].selected) {
-                    dispatch({
-                      type: "SET_REFFERED_BY",
-                      payload: options[i].value,
-                    });
-                  }
-                }
-              }}
-            >
-              <option disabled selected>
-                Referred By
-              </option>
-              {state.pcs.map((pc) => (
-                <option value={pc._id} key={pc._id}>
-                  {pc?.name}
-                </option>
-              ))}
-            </select>
-            <button className="btn btn-sm col-span-2 bg-tahiti-lightGreen border-r-0 border-t-0 border-b-0 rounded-l-none">
-              <FaPlus></FaPlus>
-            </button>
-          </div>
-          <div className="grid grid-cols-12">
-            <select
-              onChange={(event) => {
-                const options = event.target.options;
-                for (let i = 0; i < options.length; i++) {
-                  if (options[i].selected) {
-                    dispatch({
-                      type: "SET_SELECTED_DOCTOR",
-                      payload: options[i].value,
-                    });
-                  }
-                }
-              }}
-              className="rounded-l-lg border col-span-10 bg-tahiti-primary text-tahiti-white rounded-r-none select select-sm focus:outline-none"
-            >
-              <option disabled selected>
-                Appointed to
-              </option>
-              {state.doctors.map((doctor) => (
-                <option value={doctor._id} key={doctor._id}>
-                  {doctor.firstName + " " + doctor.lastName}
-                </option>
-              ))}
-            </select>
-            <button className="btn btn-sm col-span-2 bg-tahiti-lightGreen border-r-0 border-t-0 border-b-0 rounded-l-none">
-              <FaPlus></FaPlus>
-            </button>
-          </div>
-        </div>
-      </div>
-      <div className="grid grid-cols-2">
-        <div className="col-span-2 lg:col-span-1">
-          <fieldset className="px-12 py-10">
-            <div className="mb-4">
-              <p className="text-lg font-medium">Test</p>
-              <div className="grid grid-cols-2 gap-4 w-full">
-                <select
-                  onChange={(event) => {
-                    const options = event.target.options;
-                    for (let i = 0; i < options.length; i++) {
-                      if (options[i].selected) {
-                        fetchSubCategories(options[i].value);
-                      }
-                    }
-                  }}
-                  type="text"
-                  className="select w-full bg-tahiti-primary focus:outline-none font-bold text-tahiti-white select-sm"
-                >
-                  <option selected disabled>
-                    Category
-                  </option>
-                  {state.mainCategories.map((category) => (
-                    <option value={category?._id} key={category._id}>
-                      {category?.name}
-                    </option>
-                  ))}
-                </select>
-                {state.subCatLoading ? (
-                  <button className="bg-tahiti-green focus:outline-none font-bold w-full btn btn-sm border-none">
-                    <img
-                      className="w-5 animate-spin"
-                      src="/assets/loading.png"
-                      alt="Loading"
-                    />
-                  </button>
-                ) : (
-                  <select
-                    onChange={(event) => {
-                      const selectedOptions = Array.from(
-                        event.target.options
-                      ).filter((option) => option.selected);
+    <form onSubmit={handleSubmit} className="space-y-6">
+      <PageHeader
+        title="Create Invoice"
+        subtitle="Select diagnostic tests, ward bedding, and charges — lab orders generate automatically"
+        backTo="/allinvoice"
+        backLabel="Back to Invoices"
+      />
 
-                      const selectedValues = selectedOptions.map(
-                        (option) => option.value
-                      );
-
-                      dispatch({
-                        type: "ADD_TEST",
-                        payload: selectedValues[0],
-                      });
-                      event.target.value = "Sub Category";
-                    }}
-                    type="text"
-                    className={` ${
-                      state.subCategories.length > 0
-                        ? "bg-tahiti-primary"
-                        : "bg-tahiti-green select-disabled "
-                    } focus:outline-none font-bold w-full text-tahiti-white select select-sm`}
-                  >
-                    <option selected disabled>
-                      Sub Category
-                    </option>
-                    {state.subCategories.map((category) => (
-                      <option value={category?._id} key={category._id}>
-                        {category?.name}
-                      </option>
-                    ))}
-                  </select>
-                )}
-              </div>
-            </div>
-            <div className="mb-4">
-              <p className="text-lg font-medium">Bedding</p>
-              <div className="grid grid-cols-2 gap-4">
-                <input
-                  id="bedding"
-                  disabled
-                  type="text"
-                  className="input w-full input-sm focus:outline-none disabled:placeholder:text-tahiti-dark"
-                  placeholder={
-                    state.patient?.bed?.name &&
-                    state?.patient?.bed?.name +
-                      " (" +
-                      state?.patient?.bed?.category?.charge +
-                      "৳/day)"
-                  }
-                />
-                <form
-                  onSubmit={(event) => {
-                    event.preventDefault();
-                    dispatch({
-                      type: "SET_ADMITTED_DAYS",
-                      payload: event.target.admittedDays.value,
-                    });
-                    dispatch({
-                      type: "SET_BEDDING_CHARGE",
-                      payload:
-                        state.patient?.bed?.category.charge *
-                        event.target.admittedDays.value,
-                    });
-                  }}
-                  className="flex w-full"
-                >
-                  <input
-                    type="number"
-                    name="admittedDays"
-                    disabled={!state.patient?.bed?.name || state.admittedDays}
-                    placeholder="Days"
-                    className="rounded-l-lg w-full border focus:outline-none border-r-0 pl-2 disabled:cursor-not-allowed disabled:bg-tahiti-babyPink disabled:text-tahiti-dark "
-                  />
-                  <button
-                    type="submit"
-                    className="btn btn-sm bg-tahiti-primary border-l-0 rounded-l-none"
-                  >
-                    <BiCheck className="text-xl" />
-                  </button>
-                </form>
-              </div>
-            </div>
-            <div className="mb-4">
-              <div className="grid grid-cols-2 gap-4">
-                <p className="text-lg font-medium">Medicine Charge:</p>
-                <form
-                  onSubmit={(event) => {
-                    event.preventDefault();
-                    dispatch({
-                      type: "SET_MEDICINE_CHARGE",
-                      payload: event.target.medicine.value,
-                    });
-                  }}
-                  className="flex w-full"
-                >
-                  <input
-                    name="medicine"
-                    type="number"
-                    className="rounded-l-lg w-full pl-2 border focus:outline-none border-r-0"
-                  />
-                  <button
-                    type="submit"
-                    className="btn btn-sm bg-tahiti-primary border-l-0 rounded-l-none"
-                  >
-                    <BiCheck className="text-xl"></BiCheck>
-                  </button>
-                </form>
-              </div>
-            </div>
-            <div className="mb-4">
-              <div className="grid grid-cols-2 gap-4">
-                <p className="text-lg font-medium">Service Charge:</p>
-                <form
-                  onSubmit={(event) => {
-                    event.preventDefault();
-                    dispatch({
-                      type: "SET_SERVICE_CHARGE",
-                      payload: event.target.service.value,
-                    });
-                  }}
-                  className="flex w-full"
-                >
-                  <input
-                    name="service"
-                    type="number"
-                    className="rounded-l-lg w-full pl-2 border focus:outline-none border-r-0"
-                  />
-                  <button
-                    type="submit"
-                    className="btn btn-sm bg-tahiti-primary border-l-0 rounded-l-none"
-                  >
-                    <BiCheck className="text-xl"></BiCheck>
-                  </button>
-                </form>
-              </div>
-            </div>
-            {state.customFields.map((field) => (
-              <form
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  const updatedField = {
-                    id: field.id,
-                    name: event.target.chargeType.value,
-                    amount: Number(event.target.charge.value),
-                  };
-                  dispatch({
-                    type: "UPDATE_CUSTOM_FIELD",
-                    payload: { id: field.id, updatedField },
-                  });
-                }}
-                className="mb-2"
-                key={field.id}
-              >
-                <label className="mb-1 block font-medium" htmlFor="Sub-Total">
-                  Charge Type {field.id}
-                </label>
-                <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <input
-                      name="chargeType"
-                      type="text"
-                      className="input w-full input-sm input-bordered border-tahiti-dark focus:outline-none"
-                    />
-                  </div>
-                  <div className="flex w-full">
-                    <input
-                      name="charge"
-                      type="number"
-                      className="rounded-l-lg w-full pl-2 border focus:outline-none border-r-0"
-                    />
-                    <button
-                      type="submit"
-                      className="btn btn-sm bg-tahiti-primary border-l-0 rounded-l-none"
-                    >
-                      <BiCheck className="text-xl"></BiCheck>
-                    </button>
-                  </div>
-                </div>
-              </form>
-            ))}
-            <div className="mb-4">
-              <p
-                onClick={() => {
-                  dispatch({ type: "ADD_CUSTOM_FIELD" });
-                }}
-                className="font-bold btn btn-sm bg-tahiti-primary border-0"
-              >
-                Add Custom Field{" "}
-                <span className="text-tahiti-darkGreen ml-1">+</span>
+      {/* Patient & Referral Row */}
+      <div className="hms-card p-5 grid grid-cols-1 md:grid-cols-12 gap-4 items-end">
+        <div className="md:col-span-5">
+          {routePatientId && state.patient ? (
+            <div className="p-3 rounded-xl bg-emerald-50/70 border border-emerald-200/70">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-700">
+                Billing Patient
+              </p>
+              <p className="text-base font-extrabold text-slate-900">
+                {state.patient.name}
+              </p>
+              <p className="text-xs text-slate-600">
+                ID: <span className="font-mono font-semibold">{state.patient.serialId}</span> •{" "}
+                {state.patient.phone}
               </p>
             </div>
-          </fieldset>
+          ) : (
+            <div>
+              <label className="hms-label">Select Patient *</label>
+              <select
+                value={selectedPatientId}
+                onChange={(e) => handlePatientSelect(e.target.value)}
+                required
+                className="hms-select"
+              >
+                <option value="">Choose a registered patient...</option>
+                {state.patientsList.map((p) => (
+                  <option key={p._id} value={p._id}>
+                    {p.name} ({p.serialId})
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
         </div>
-        <div className="col-span-2 lg:col-span-1 pr-12 pb-10">
-          <div className="overflow-x-auto mx-auto border border-tahiti-primary rounded-md mt-16">
-            <table className="table w-full bg-tahiti-white">
-              <thead>
-                <tr>
-                  <th className="p-2 text-xs">Name</th>
-                  <th className="text-center p-2 text-xs">PC Rate</th>
-                  <th className="text-center p-2 text-xs">PC Commission</th>
-                  <th className="text-center p-2 text-xs">Amount</th>
-                  <th className="text-center p-2 text-xs">Remove</th>
-                </tr>
-              </thead>
-              <tbody>
-                {state.tests?.length > 0 ||
-                state.beddingCharge > 0 ||
-                state.medicineCharge > 0 ||
-                state.serviceCharge > 0 ||
-                state.customFields[0]?.name ? (
-                  state.tests.map((category) => (
-                    <tr key={category._id}>
-                      <td className=" p-2 text-xs">{category?.name}</td>
-                      <td className="text-center p-2 text-xs">
-                        {category?.pcRate}%
-                      </td>
-                      <td className="text-center p-2 text-xs">
-                        {Math.ceil(category?.charge * (category?.pcRate / 100))}
-                        ৳
-                      </td>
-                      <td className="text-center p-2 text-xs">
-                        {category?.charge}৳
-                      </td>
-                      <td className="p-2 text-xs">
-                        <FaTrash
-                          onClick={() =>
-                            dispatch({
-                              type: "REMOVE_TEST",
-                              payload: category._id,
-                            })
-                          }
-                          className="text-tahiti-red cursor-pointer mx-auto"
-                        ></FaTrash>
-                      </td>
-                    </tr>
-                  ))
-                ) : (
-                  <tr>
-                    <td></td>
-                    <td></td>
-                    <td className="text-center p-2 text-xs">Add payments...</td>
-                    <td></td>
-                    <td></td>
-                  </tr>
-                )}
-                {state.beddingCharge > 0 && (
-                  <tr>
-                    <td className="p-2 text-xs ">
-                      {state.patient?.bed?.name} ({state.admittedDays} days){" "}
-                    </td>
-                    <td className="p-2 text-xs text-center">-</td>
-                    <td className="p-2 text-xs text-center">-</td>
-                    <td className="p-2 text-xs text-center">
-                      {state.beddingCharge} ৳
-                    </td>
-                    <td className="p-2 text-xs">
-                      <FaTrash
-                        onClick={() => {
-                          dispatch({
-                            type: "REMOVE_BEDDING_CHARGE",
-                            payload: state.beddingCharge,
-                          });
-                          dispatch({
-                            type: "SET_ADMITTED_DAYS",
-                            payload: 0,
-                          });
-                        }}
-                        className="text-tahiti-red cursor-pointer mx-auto"
-                      ></FaTrash>
-                    </td>
-                  </tr>
-                )}
-                {state.medicineCharge > 0 && (
-                  <tr>
-                    <td className="p-2 text-xs ">Medicine</td>
-                    <td className="p-2 text-xs text-center">-</td>
-                    <td className="p-2 text-xs text-center">-</td>
-                    <td className="p-2 text-xs text-center">
-                      {state.medicineCharge} ৳
-                    </td>
-                    <td className="p-2 text-xs">
-                      <FaTrash
-                        onClick={() =>
-                          dispatch({
-                            type: "REMOVE_MEDICINE_CHARGE",
-                            payload: state.medicineCharge,
-                          })
-                        }
-                        className="text-tahiti-red cursor-pointer mx-auto"
-                      ></FaTrash>
-                    </td>
-                  </tr>
-                )}
-                {state.serviceCharge > 0 && (
-                  <tr>
-                    <td className="p-2 text-xs ">Service</td>
-                    <td className="p-2 text-xs text-center">-</td>
-                    <td className="p-2 text-xs text-center">-</td>
-                    <td className="p-2 text-xs text-center">
-                      {state.serviceCharge}৳
-                    </td>
-                    <td className="p-2 text-xs">
-                      <FaTrash
-                        onClick={() =>
-                          dispatch({
-                            type: "REMOVE_SERVICE_CHARGE",
-                            payload: state.serviceCharge,
-                          })
-                        }
-                        className="text-tahiti-red cursor-pointer mx-auto"
-                      ></FaTrash>
-                    </td>
-                  </tr>
-                )}
-                {state.customFields[0]?.name &&
-                  state.customFields.map(
-                    (field) =>
-                      field?.name &&
-                      field?.amount && (
-                        <tr key={field.id}>
-                          <td className="p-2 text-xs">{field?.name}</td>
-                          <td className="text-center p-2 text-xs">-</td>
-                          <td className="text-center p-2 text-xs">-</td>
-                          <td className="text-center p-2 text-xs">
-                            {field.amount}৳
-                          </td>
-                          <td className="p-2 text-xs">
-                            <FaTrash
-                              onClick={() =>
-                                dispatch({
-                                  type: "REMOVE_CUSTOM_FIELD",
-                                  payload: field.id,
-                                })
-                              }
-                              className="text-tahiti-red cursor-pointer mx-auto"
-                            ></FaTrash>
-                          </td>
-                        </tr>
-                      )
-                  )}
-              </tbody>
-            </table>
+
+        <div className="md:col-span-4">
+          <div className="flex items-center justify-between mb-1.5">
+            <label className="text-xs font-semibold uppercase tracking-wider text-slate-600">
+              Referred By (PC Partner)
+            </label>
+            <Link
+              to="/pc/new"
+              className="text-[11px] font-bold text-emerald-600 hover:underline"
+            >
+              + New PC
+            </Link>
           </div>
+          <select
+            value={state.refferedBy}
+            onChange={(e) =>
+              dispatch({ type: "SET_REFFERED_BY", payload: e.target.value })
+            }
+            className="hms-select"
+          >
+            <option value="">Self / Walk-in</option>
+            {state.pcs.map((pc) => (
+              <option value={pc._id} key={pc._id}>
+                {pc.name}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div className="md:col-span-3">
+          <label className="hms-label">Appointed Doctor</label>
+          <select
+            value={state.selectedDoctor}
+            onChange={(e) =>
+              dispatch({ type: "SET_SELECTED_DOCTOR", payload: e.target.value })
+            }
+            className="hms-select"
+          >
+            <option value="">Optional...</option>
+            {state.doctors.map((doctor) => (
+              <option value={doctor._id} key={doctor._id}>
+                {doctor.firstName} {doctor.lastName}
+              </option>
+            ))}
+          </select>
         </div>
       </div>
-      <div className="px-10 pb-10 grid grid-cols-4 gap-x-10 gap-y-2">
-        <div>
-          <label className="block" htmlFor="Sub-Total">
-            VAT (%)
-          </label>
-          <div className="grid grid-cols-2">
-            <div className="border-r">
-              <input
-                onKeyDown={(event) => {
-                  if (event.key === "Enter") {
-                    event.preventDefault();
-                    dispatch({
-                      type: "SET_VAT_PERCENTAGE",
-                      payload: event.target.value,
-                    });
+
+      {/* Main Split: Item Builder (Left) + Live Line-Item Summary (Right) */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <div className="lg:col-span-6 hms-card p-5 space-y-5">
+          <h2 className="text-sm font-bold uppercase tracking-wider text-emerald-700">
+            Add Diagnostic Tests & Charges
+          </h2>
+
+          {/* Test Picker */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="hms-label">Department</label>
+              <select
+                value={selectedMainCat}
+                onChange={(e) => fetchSubCategories(e.target.value)}
+                className="hms-select"
+              >
+                <option value="">Select Department</option>
+                {state.mainCategories.map((cat) => (
+                  <option value={cat._id} key={cat._id}>
+                    {cat.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="hms-label">Add Test</label>
+              <select
+                disabled={!selectedMainCat || state.subCatLoading}
+                value=""
+                onChange={(e) => {
+                  if (e.target.value) {
+                    dispatch({ type: "ADD_TEST", payload: e.target.value });
                   }
                 }}
-                disabled={!state.total}
-                id="tax"
+                className="hms-select disabled:bg-slate-100"
+              >
+                <option value="">
+                  {state.subCatLoading
+                    ? "Loading tests..."
+                    : state.subCategories.length
+                    ? "Choose Test to Add..."
+                    : "Select department first"}
+                </option>
+                {state.subCategories.map((cat) => (
+                  <option value={cat._id} key={cat._id}>
+                    {cat.name} — {formatCurrency(cat.charge)}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          {/* Bedding Charge */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="hms-label">Admitted Bed</label>
+              <input
+                disabled
                 type="text"
-                className="input w-full rounded-r-none  border-r-2 bg-tahiti-babyPink input-sm focus:outline-none disabled:placeholder:text-tahiti-dark"
+                value={
+                  state.patient?.bed?.name
+                    ? `${state.patient.bed.name} (${state.patient.bed.category?.charge || 0}৳/day)`
+                    : "Not Admitted"
+                }
+                className="hms-input bg-slate-50 text-slate-600"
               />
             </div>
-            <input
-              id="tax_amount"
-              type="text"
-              disabled
-              placeholder={state.vatAmount}
-              className="input w-full rounded-l-none bg-tahiti-babyPink input-sm focus:outline-none disabled:placeholder:text-tahiti-dark"
-            />
+            <div>
+              <label className="hms-label">Bedding Days</label>
+              <input
+                type="number"
+                min="0"
+                disabled={!state.patient?.bed?.name}
+                value={state.admittedDays || ""}
+                onChange={(e) =>
+                  dispatch({
+                    type: "SET_ADMITTED_DAYS",
+                    payload: Number(e.target.value) || 0,
+                  })
+                }
+                placeholder="0 days"
+                className="hms-input disabled:bg-slate-100"
+              />
+            </div>
+          </div>
+
+          {/* Medicine & Service Charges */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="hms-label">Medicine Charge (৳)</label>
+              <input
+                type="number"
+                min="0"
+                value={state.medicineCharge || ""}
+                onChange={(e) =>
+                  dispatch({
+                    type: "SET_MEDICINE_CHARGE",
+                    payload: Number(e.target.value) || 0,
+                  })
+                }
+                placeholder="0"
+                className="hms-input"
+              />
+            </div>
+            <div>
+              <label className="hms-label">Service Charge (৳)</label>
+              <input
+                type="number"
+                min="0"
+                value={state.serviceCharge || ""}
+                onChange={(e) =>
+                  dispatch({
+                    type: "SET_SERVICE_CHARGE",
+                    payload: Number(e.target.value) || 0,
+                  })
+                }
+                placeholder="0"
+                className="hms-input"
+              />
+            </div>
+          </div>
+
+          {/* Custom Extra Charges */}
+          <div className="space-y-3 pt-2 border-t border-slate-100">
+            <div className="flex items-center justify-between">
+              <p className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                Additional Charges
+              </p>
+              <button
+                type="button"
+                onClick={() => dispatch({ type: "ADD_CUSTOM_FIELD" })}
+                className="inline-flex items-center gap-1 text-xs font-bold text-emerald-600 hover:text-emerald-700"
+              >
+                <FaPlus className="w-3 h-3" /> Add Custom Item
+              </button>
+            </div>
+            {state.customFields.map((field) => (
+              <div key={field.id} className="grid grid-cols-12 gap-2 items-center">
+                <input
+                  type="text"
+                  value={field.name}
+                  onChange={(e) =>
+                    dispatch({
+                      type: "UPDATE_CUSTOM_FIELD",
+                      payload: { id: field.id, patch: { name: e.target.value } },
+                    })
+                  }
+                  placeholder="Charge label (e.g., Oxygen)"
+                  className="hms-input col-span-7 py-2 text-xs"
+                />
+                <input
+                  type="number"
+                  min="0"
+                  value={field.amount || ""}
+                  onChange={(e) =>
+                    dispatch({
+                      type: "UPDATE_CUSTOM_FIELD",
+                      payload: {
+                        id: field.id,
+                        patch: { amount: Number(e.target.value) || 0 },
+                      },
+                    })
+                  }
+                  placeholder="Amount"
+                  className="hms-input col-span-4 py-2 text-xs"
+                />
+                <button
+                  type="button"
+                  onClick={() =>
+                    dispatch({ type: "REMOVE_CUSTOM_FIELD", payload: field.id })
+                  }
+                  className="col-span-1 text-rose-500 hover:text-rose-700 flex justify-center"
+                >
+                  <FaTrash className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            ))}
           </div>
         </div>
-        <div>
-          <label className="block" htmlFor="Sub-Total">
-            Discount
-          </label>
-          <input
-            onKeyDown={(event) => {
-              if (event.key === "Enter") {
-                event.preventDefault();
-                dispatch({
-                  type: "SET_DISCOUNT",
-                  payload: event.target.value,
-                });
-              }
-            }}
-            disabled={!state.total}
-            type="text"
-            className="input w-full bg-tahiti-babyPink input-sm focus:outline-none disabled:placeholder:text-tahiti-dark"
-          />
+
+        {/* Right: Line Items & Live Payment Summary */}
+        <div className="lg:col-span-6 space-y-5">
+          <div className="hms-card overflow-hidden">
+            <div className="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between">
+              <h2 className="text-sm font-bold uppercase tracking-wider text-slate-700">
+                Bill Breakdown
+              </h2>
+              <span className="text-xs font-bold text-emerald-700">
+                Sub-Total: {formatCurrency(state.total)}
+              </span>
+            </div>
+
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse text-xs sm:text-sm">
+                <thead>
+                  <tr className="bg-slate-50 border-b border-slate-100 text-[11px] font-bold uppercase text-slate-500">
+                    <th className="py-2.5 px-4">Item</th>
+                    <th className="py-2.5 px-3 text-center">PC Comm.</th>
+                    <th className="py-2.5 px-4 text-right">Amount</th>
+                    <th className="py-2.5 px-3 text-center"></th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {!hasItems && (
+                    <tr>
+                      <td colSpan={4} className="py-8 text-center text-xs text-slate-400">
+                        Select diagnostic tests or enter charges on the left to build this invoice.
+                      </td>
+                    </tr>
+                  )}
+                  {state.tests.map((test) => (
+                    <tr key={test._id}>
+                      <td className="py-2.5 px-4 font-semibold text-slate-800">
+                        {test.name}
+                      </td>
+                      <td className="py-2.5 px-3 text-center text-xs text-slate-500">
+                        {formatCurrency(Math.ceil((test.charge * test.pcRate) / 100))} ({test.pcRate}%)
+                      </td>
+                      <td className="py-2.5 px-4 text-right font-bold text-slate-900">
+                        {formatCurrency(test.charge)}
+                      </td>
+                      <td className="py-2.5 px-3 text-center">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            dispatch({ type: "REMOVE_TEST", payload: test._id })
+                          }
+                          className="text-rose-500 hover:text-rose-700"
+                        >
+                          <FaTrash className="w-3.5 h-3.5" />
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                  {state.beddingCharge > 0 && (
+                    <tr>
+                      <td className="py-2.5 px-4 font-semibold text-slate-800">
+                        {state.patient?.bed?.name} ({state.admittedDays} days)
+                      </td>
+                      <td className="py-2.5 px-3 text-center text-slate-400">—</td>
+                      <td className="py-2.5 px-4 text-right font-bold text-slate-900">
+                        {formatCurrency(state.beddingCharge)}
+                      </td>
+                      <td className="py-2.5 px-3 text-center">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            dispatch({ type: "SET_ADMITTED_DAYS", payload: 0 })
+                          }
+                          className="text-rose-500 hover:text-rose-700"
+                        >
+                          <FaTrash className="w-3.5 h-3.5" />
+                        </button>
+                      </td>
+                    </tr>
+                  )}
+                  {state.medicineCharge > 0 && (
+                    <tr>
+                      <td className="py-2.5 px-4 font-semibold text-slate-800">
+                        Medicine Charge
+                      </td>
+                      <td className="py-2.5 px-3 text-center text-slate-400">—</td>
+                      <td className="py-2.5 px-4 text-right font-bold text-slate-900">
+                        {formatCurrency(state.medicineCharge)}
+                      </td>
+                      <td className="py-2.5 px-3 text-center">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            dispatch({ type: "SET_MEDICINE_CHARGE", payload: 0 })
+                          }
+                          className="text-rose-500 hover:text-rose-700"
+                        >
+                          <FaTrash className="w-3.5 h-3.5" />
+                        </button>
+                      </td>
+                    </tr>
+                  )}
+                  {state.serviceCharge > 0 && (
+                    <tr>
+                      <td className="py-2.5 px-4 font-semibold text-slate-800">
+                        Service Charge
+                      </td>
+                      <td className="py-2.5 px-3 text-center text-slate-400">—</td>
+                      <td className="py-2.5 px-4 text-right font-bold text-slate-900">
+                        {formatCurrency(state.serviceCharge)}
+                      </td>
+                      <td className="py-2.5 px-3 text-center">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            dispatch({ type: "SET_SERVICE_CHARGE", payload: 0 })
+                          }
+                          className="text-rose-500 hover:text-rose-700"
+                        >
+                          <FaTrash className="w-3.5 h-3.5" />
+                        </button>
+                      </td>
+                    </tr>
+                  )}
+                  {state.customFields
+                    .filter((f) => f.name.trim() && Number(f.amount) > 0)
+                    .map((f) => (
+                      <tr key={f.id}>
+                        <td className="py-2.5 px-4 font-semibold text-slate-800">
+                          {f.name}
+                        </td>
+                        <td className="py-2.5 px-3 text-center text-slate-400">—</td>
+                        <td className="py-2.5 px-4 text-right font-bold text-slate-900">
+                          {formatCurrency(f.amount)}
+                        </td>
+                        <td className="py-2.5 px-3 text-center">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              dispatch({ type: "REMOVE_CUSTOM_FIELD", payload: f.id })
+                            }
+                            className="text-rose-500 hover:text-rose-700"
+                          >
+                            <FaTrash className="w-3.5 h-3.5" />
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          {/* Tax / Discount / Payment Totals */}
+          <div className="hms-card p-5 space-y-4">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div>
+                <label className="hms-label">VAT (%)</label>
+                <input
+                  type="number"
+                  min="0"
+                  max="100"
+                  disabled={!state.total}
+                  value={state.vatPercentage || ""}
+                  onChange={(e) =>
+                    dispatch({
+                      type: "SET_VAT_PERCENTAGE",
+                      payload: Number(e.target.value) || 0,
+                    })
+                  }
+                  placeholder="0%"
+                  className="hms-input disabled:bg-slate-100"
+                />
+              </div>
+              <div>
+                <label className="hms-label">Discount (৳)</label>
+                <input
+                  type="number"
+                  min="0"
+                  disabled={!state.total}
+                  value={state.discount || ""}
+                  onChange={(e) =>
+                    dispatch({
+                      type: "SET_DISCOUNT",
+                      payload: Number(e.target.value) || 0,
+                    })
+                  }
+                  placeholder="0"
+                  className="hms-input disabled:bg-slate-100"
+                />
+              </div>
+              <div>
+                <label className="hms-label">Paid Now (৳)</label>
+                <input
+                  type="number"
+                  min="0"
+                  max={state.grandTotal}
+                  disabled={!state.total}
+                  value={state.paidAmount || ""}
+                  onChange={(e) =>
+                    dispatch({
+                      type: "SET_PAID_AMOUNT",
+                      payload: Number(e.target.value) || 0,
+                    })
+                  }
+                  placeholder="0"
+                  className="hms-input disabled:bg-slate-100"
+                />
+              </div>
+            </div>
+
+            <div className="rounded-xl bg-slate-50 border border-slate-200/80 p-4 space-y-2 text-sm">
+              <div className="flex justify-between text-slate-600">
+                <span>Sub-Total</span>
+                <span className="font-semibold">{formatCurrency(state.total)}</span>
+              </div>
+              <div className="flex justify-between text-slate-600">
+                <span>VAT ({state.vatPercentage}%)</span>
+                <span className="font-semibold">+{formatCurrency(state.vatAmount)}</span>
+              </div>
+              <div className="flex justify-between text-slate-600">
+                <span>Discount</span>
+                <span className="font-semibold text-rose-600">
+                  -{formatCurrency(state.discount)}
+                </span>
+              </div>
+              <div className="flex justify-between text-slate-600">
+                <span>Total PC Commission</span>
+                <span className="font-semibold">
+                  {formatCurrency(state.total_PC_commision)}
+                </span>
+              </div>
+              <div className="pt-2 border-t border-slate-200 flex justify-between text-base font-extrabold text-slate-900">
+                <span>Grand Total</span>
+                <span className="text-emerald-700">{formatCurrency(state.grandTotal)}</span>
+              </div>
+              <div className="flex justify-between text-xs font-bold">
+                <span className="text-slate-500">Remaining Due</span>
+                <span className={state.due > 0 ? "text-amber-600" : "text-emerald-600"}>
+                  {formatCurrency(state.due)}
+                </span>
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-2">
+              {state.grandTotal > 0 && state.paidAmount < state.grandTotal && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    dispatch({ type: "SET_PAID_AMOUNT", payload: state.grandTotal })
+                  }
+                  className="hms-btn-outline text-xs"
+                >
+                  Mark Full Paid
+                </button>
+              )}
+              <button
+                type="submit"
+                disabled={state.creating || state.total <= 0}
+                className="hms-btn-primary"
+              >
+                <FaReceipt className="w-4 h-4" />
+                {state.creating ? "Generating..." : "Generate Invoice"}
+              </button>
+            </div>
+          </div>
         </div>
-        <div>
-          <label className="block" htmlFor="Sub-Total">
-            Paid Amount <span className="text-tahiti-red">*</span>
-          </label>
-          <input
-            onKeyDown={(event) => {
-              if (event.key === "Enter") {
-                event.preventDefault();
-                dispatch({
-                  type: "SET_PAID_AMOUNT",
-                  payload: event.target.value,
-                });
-              }
-            }}
-            disabled={!state.total}
-            type="text"
-            placeholder={state.paidAmount}
-            className="input w-full bg-tahiti-babyPink input-sm focus:outline-none disabled:placeholder:text-tahiti-dark"
-          />
-        </div>
-        <div>
-          <label className="block" htmlFor="Sub-Total">
-            Due
-          </label>
-          <input
-            disabled
-            type="text"
-            className="input w-full bg-tahiti-babyPink input-sm focus:outline-none disabled:placeholder:text-tahiti-dark"
-            placeholder={state.due}
-          />
-        </div>
-        <div>
-          <label className="block" htmlFor="Sub-Total">
-            Total PC Commision
-          </label>
-          <input
-            id="Sub-Total"
-            disabled
-            type="text"
-            className="input w-full input-sm focus:outline-none disabled:placeholder:text-tahiti-dark"
-            placeholder={state.total_PC_commision}
-          />
-        </div>
-        <div>
-          <label className="block" htmlFor="Sub-Total">
-            Sub Total
-          </label>
-          <input
-            id="Sub-Total"
-            disabled
-            type="text"
-            className="input w-full input-sm focus:outline-none disabled:placeholder:text-tahiti-dark"
-            placeholder={state.total}
-          />
-        </div>
-        <div>
-          <label className="block">Total</label>
-          <input
-            id="total"
-            disabled
-            type="text"
-            className="input w-full input-sm focus:outline-none disabled:placeholder:text-tahiti-dark"
-            placeholder={state.grandTotal}
-          />
-        </div>
-        <button
-          onClick={handleSubmit}
-          className="btn btn-sm bg-tahiti-primary mt-6 border-0"
-        >
-          {state.creating ? (
-            <img
-              className="w-4 mx-auto animate-spin"
-              src="/assets/loading.png"
-            />
-          ) : (
-            "Submit"
-          )}
-        </button>
       </div>
-    </div>
+    </form>
   );
 };
 

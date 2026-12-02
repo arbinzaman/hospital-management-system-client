@@ -1,75 +1,70 @@
-import React from "react";
-import { useState } from "react";
-import { FaTrash } from "react-icons/fa";
-import { BiEdit } from "react-icons/bi";
-import { FcViewDetails } from "react-icons/fc";
+import React, { useState } from "react";
+import { FaEye, FaTrash } from "react-icons/fa";
 import { toast } from "react-toastify";
 import Swal from "sweetalert2";
 import { Link } from "react-router-dom";
+import StatusBadge from "../../../Shared/StatusBadge";
+import { apiFetch } from "../../../../services/api";
 
 const CategoryRow = ({ category, i, refetch, setRefetch }) => {
-  const [delLoading, setDelLoading] = useState(null);
+  const [delLoading, setDelLoading] = useState(false);
+
   const handleDelete = (id) => {
-    setDelLoading(true);
-
-    var myHeaders = new Headers();
-    myHeaders.append(
-      "Authorization",
-      `Bearer ${localStorage.getItem("LoginToken")}`
-    );
-
-    var requestOptions = {
-      method: "DELETE",
-      headers: myHeaders,
-      redirect: "follow",
-    };
-
     Swal.fire({
-      title: `Are you sure?
-              This process cannot be undone!`,
+      title: "Delete Test Category?",
+      text: "This action cannot be undone.",
+      icon: "warning",
       showCancelButton: true,
-      confirmButtonText: "Okay",
-    }).then((results) => {
+      confirmButtonColor: "#ef4444",
+      confirmButtonText: "Delete",
+    }).then(async (results) => {
       if (results.isConfirmed) {
-        fetch(`https://hms-server-uniceh.vercel.app/api/v1/category/${id}`, requestOptions)
-          .then((response) => response.json())
-          .then((result) => {
-            setDelLoading(false);
-            if (result.status === "success") toast.success(result.message);
-            else toast.error(result.error);
-            setRefetch(!refetch);
-          })
-          .catch((error) => {
-            toast.error(error);
-            setDelLoading(false);
-          });
+        setDelLoading(true);
+        try {
+          const result = await apiFetch(`/category/${id}`, { method: "DELETE" });
+          if (result.status === "success") toast.success(result.message);
+          else toast.error(result.error || "Delete failed");
+          setRefetch(!refetch);
+        } finally {
+          setDelLoading(false);
+        }
       }
-      if (results.isDismissed) setDelLoading(false);
     });
   };
 
   return (
-    <tr>
-      <th className="py-2">{i + 1}</th>
-      <td className="py-2">{category?.name}</td>
-      <td className="text-center py-2">
-        <Link to={`/category/${category?._id}`}>
-          <FcViewDetails className="text-lg mx-auto"></FcViewDetails>
-        </Link>
+    <tr className="hover:bg-emerald-50/30 transition-colors">
+      <td className="py-3 px-4 text-xs font-semibold text-slate-400">{i + 1}</td>
+      <td className="py-3 px-4 font-semibold text-slate-900 whitespace-nowrap">
+        {category?.name}
       </td>
-      <td className="py-2">
-        {delLoading ? (
-          <img
-            className="w-4 animate-spin mx-auto"
-            src="assets/loading.png"
-            alt=""
-          />
-        ) : (
-          <FaTrash
+      <td className="py-3 px-4 text-xs text-slate-500 hidden md:table-cell max-w-md truncate">
+        {category?.description || "—"}
+      </td>
+      <td className="py-3 px-4 whitespace-nowrap">
+        <StatusBadge variant="info">
+          {category?.subCategories?.length || 0} Tests
+        </StatusBadge>
+      </td>
+      <td className="py-3 px-4 whitespace-nowrap">
+        <div className="flex items-center justify-end gap-1.5">
+          <Link
+            to={`/category/${category?._id}`}
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-50 text-emerald-700 hover:bg-emerald-500 hover:text-white transition"
+          >
+            <FaEye className="w-3.5 h-3.5" />
+            Manage
+          </Link>
+          <button
+            type="button"
+            disabled={delLoading}
             onClick={() => handleDelete(category?._id)}
-            className="text-tahiti-red cursor-pointer mx-auto"
-          ></FaTrash>
-        )}
+            className="inline-flex items-center justify-center w-8 h-8 rounded-lg text-rose-600 hover:bg-rose-50 transition disabled:opacity-40"
+            title="Delete Category"
+          >
+            <FaTrash className="w-3.5 h-3.5" />
+          </button>
+        </div>
       </td>
     </tr>
   );

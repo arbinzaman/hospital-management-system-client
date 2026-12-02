@@ -1,373 +1,326 @@
-import React, { useEffect, useReducer, useState } from "react";
-import { FaFileUpload } from "react-icons/fa";
+import React, { useEffect, useState } from "react";
+import { FaFileUpload, FaSave, FaUndo } from "react-icons/fa";
 import { useNavigate, useParams } from "react-router-dom";
 import Swal from "sweetalert2";
+import { toast } from "react-toastify";
 import formatDate from "../../../../utils/formatDate";
-import { useCallback } from "react";
+import Spinner from "../../../Shared/Spinner";
+import PageHeader from "../../../Shared/PageHeader";
 import RichTextUpdate from "./RichTextUpdate";
-
-const initialState = {
-  test: null,
-  loading: false,
-  image: null,
-  fileUrl: "",
-  results: [],
-  fileUpToggle: false,
-};
-
-const reducer = (state, action) => {
-  switch (action.type) {
-    case "SET_TEST":
-      return {
-        ...state,
-        test: action.payload,
-      };
-    case "SET_LOADING":
-      return {
-        ...state,
-        loading: action.payload,
-      };
-    case "SET_IMAGE":
-      return {
-        ...state,
-        image: action.payload,
-      };
-    case "SET_FILE_URL":
-      return {
-        ...state,
-        fileUrl: action.payload,
-      };
-    case "ADD_RESULT":
-      const existingResultIndex = state.results.findIndex(
-        (result) => result.testId === action.payload.testId
-      );
-      if (existingResultIndex !== -1) {
-        const updatedResults = [...state.results];
-        updatedResults[existingResultIndex] = action.payload;
-        return {
-          ...state,
-          results: updatedResults,
-        };
-      } else {
-        return {
-          ...state,
-          results: [...state.results, action.payload],
-        };
-      }
-    case "TOGGLE_FILE_UPLOAD": {
-      return {
-        ...state,
-        fileUpToggle: action.payload,
-      };
-    }
-    default:
-      return state;
-  }
-};
+import { apiFetch } from "../../../../services/api";
 
 const UpdateTest = () => {
-  const [state, dispatch] = useReducer(reducer, initialState);
+  const [test, setTest] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [resultsMap, setResultsMap] = useState({});
+  const [fileUpToggle, setFileUpToggle] = useState(false);
+  const [pdfFile, setPdfFile] = useState(null);
+  const [fileUrl, setFileUrl] = useState("");
 
   const navigate = useNavigate();
   const { testId } = useParams();
 
-  const selectFile = (e) => {
-    dispatch({ type: "SET_IMAGE", payload: e.target.files[0] });
-    dispatch({
-      type: "SET_FILE_URL",
-      payload: URL.createObjectURL(e.target.files[0]),
-    });
-  };
-
-  const handleKeyDown = useCallback(
-    (event, testId) => {
-      if (event.key === "Tab" || event.key === "Enter") {
-        const inputValue = event.target.value;
-        const newResult = { testId, value: inputValue };
-        dispatch({ type: "ADD_RESULT", payload: newResult });
+  useEffect(() => {
+    let active = true;
+    const loadTest = async () => {
+      setLoading(true);
+      try {
+        const res = await apiFetch(`/test/${testId}`);
+        if (active && res?.status === "success" && res?.data) {
+          setTest(res.data);
+          const initialMap = {};
+          (res.data.results || []).forEach((r) => {
+            initialMap[r._id] = r.result || "";
+          });
+          setResultsMap(initialMap);
+        }
+      } finally {
+        if (active) setLoading(false);
       }
-    },
-    [dispatch]
-  );
-
-  const handleSubmit = () => {
-    const data = {
-      type: state?.test?.category?.type,
-      results: state.results,
     };
-
-    Swal.showLoading();
-
-    fetch(`https://hms-server-uniceh.vercel.app/api/v1/test/${testId}`, {
-      method: "PATCH",
-      headers: {
-        Authorization: `Bearer ${localStorage.getItem("LoginToken")}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify(data),
-    })
-      .then((res) => res.json())
-      .then((result) => {
-        Swal.close();
-        if (result.status === "success") {
-          Swal.fire({
-            icon: "success",
-            title: result.message,
-          }).then(() => {
-            navigate(`/testDetails/${testId}`);
-          });
-        } else {
-          Swal.close();
-          Swal.fire({
-            icon: "error",
-            title: "Oops...",
-            text: result.error,
-          });
-        }
-      });
-  };
-
-  console.log(state.test);
-
-  const handleFileUpload = () => {
-    Swal.fire({
-      title: "Uploading File",
-      html: "Please wait while we upload the file...",
-      allowOutsideClick: false,
-      onBeforeOpen: () => {
-        Swal.showLoading();
-      },
-    });
-    const formData = new FormData();
-    formData.append("pdf", state.image, state.image?.name);
-
-    fetch(`https://hms-server-uniceh.vercel.app/api/v1/test/upload/${testId}`, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${localStorage.getItem("LoginToken")}`,
-      },
-      body: formData,
-    })
-      .then((res) => res.json())
-      .then((result) => {
-        if (result.status === "success") {
-          Swal.fire({
-            icon: "success",
-            title: result.message,
-          }).then(() => {
-            navigate(`/testDetails/${testId}`);
-          });
-        } else {
-          Swal.fire({
-            icon: "error",
-            title: "Oops...",
-            text: "Something went wrong while uploading the file!",
-            footer: result.error,
-          });
-        }
-      })
-      .catch((error) => {
-        Swal.fire({
-          icon: "error",
-          title: "Oops...",
-          text: "Something went wrong while uploading the file!",
-          footer: error.message,
-        });
-      });
-    window.URL.revokeObjectURL(fileUrl);
-  };
+    loadTest();
+    return () => {
+      active = false;
+    };
+  }, [testId]);
 
   useEffect(() => {
-    const fetchInvoiceData = async () => {
-      dispatch({ type: "SET_LOADING", payload: true });
-      const response = await fetch(
-        `https://hms-server-uniceh.vercel.app/api/v1/test/${testId}`,
-        {
-          method: "GET",
-          headers: {
-            Authorization: `Bearer ${localStorage.getItem("LoginToken")}`,
-          },
-        }
-      );
-      const data = await response.json();
-      dispatch({ type: "SET_LOADING", payload: false });
-      dispatch({ type: "SET_TEST", payload: data?.data });
+    return () => {
+      if (fileUrl) URL.revokeObjectURL(fileUrl);
     };
-    fetchInvoiceData();
-  }, []);
+  }, [fileUrl]);
+
+  const selectFile = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (fileUrl) URL.revokeObjectURL(fileUrl);
+    setPdfFile(file);
+    setFileUrl(URL.createObjectURL(file));
+  };
+
+  const handleMainSubmit = async (e) => {
+    e.preventDefault();
+    setSaving(true);
+    const results = Object.entries(resultsMap).map(([id, value]) => ({
+      testId: id,
+      value,
+    }));
+
+    try {
+      const result = await apiFetch(`/test/${testId}`, {
+        method: "PATCH",
+        body: JSON.stringify({
+          type: test?.category?.type || "main",
+          results,
+        }),
+      });
+      if (result.status === "success") {
+        toast.success(result.message);
+        navigate(`/testDetails/${testId}`);
+      } else {
+        toast.error(result.error || "Unable to save results");
+      }
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleFileUpload = async () => {
+    if (!pdfFile) {
+      toast.error("Please select a PDF report file first.");
+      return;
+    }
+    Swal.fire({
+      title: "Uploading Report PDF...",
+      allowOutsideClick: false,
+      didOpen: () => Swal.showLoading(),
+    });
+
+    const formData = new FormData();
+    formData.append("pdf", pdfFile, pdfFile.name);
+
+    try {
+      const result = await apiFetch(`/test/upload/${testId}`, {
+        method: "POST",
+        body: formData,
+      });
+      Swal.close();
+      if (result.status === "success") {
+        toast.success(result.message);
+        navigate(`/testDetails/${testId}`);
+      } else {
+        toast.error(result.error || "File upload failed.");
+      }
+    } catch (err) {
+      Swal.close();
+      toast.error(err.message || "File upload failed.");
+    }
+  };
+
+  if (loading) return <Spinner label="Loading test sheet..." />;
+  if (!test) return null;
+
+  const isFileMode = test?.category?.type === "file" || fileUpToggle;
 
   return (
-    <div className="mx-20 my-10">
-      <div className="grid grid-cols-3 gap-x-4 italic border p-2 mb-6">
-        <div>
-          <div className="flex justify-between">
-            <p>ID no: </p>
-            <p>{state?.test?.serialId}</p>
+    <div className="max-w-4xl mx-auto">
+      <PageHeader
+        title="Update Lab Results"
+        subtitle={`Report #${test.serialId} • ${test?.category?.name}`}
+        backTo={`/testDetails/${testId}`}
+        backLabel="Back to Report"
+      />
+
+      <div className="hms-card p-5 sm:p-8 space-y-6">
+        {/* Patient Metadata */}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-4 rounded-xl bg-slate-50 border border-slate-200/80 text-xs sm:text-sm">
+          <div className="space-y-1">
+            <p className="text-slate-500">
+              Patient: <strong className="text-slate-900">{test?.patient?.name}</strong>
+            </p>
+            <p className="text-slate-500">
+              Referred By:{" "}
+              <strong className="text-slate-800">
+                {test?.invoiceId?.referredBy?.name || "Self"}
+              </strong>
+            </p>
           </div>
-          <div className="flex justify-between">
-            <p>Patient's Name: </p>
-            <p>{state?.test?.patient?.name}</p>
+          <div className="space-y-1">
+            <p className="text-slate-500">
+              Nature:{" "}
+              <strong className="capitalize text-slate-900">
+                {test?.category?.nature || "N/A"}
+              </strong>
+            </p>
+            <p className="text-slate-500">
+              Receiving Date:{" "}
+              <strong className="text-slate-800">{formatDate(test?.createdAt)}</strong>
+            </p>
           </div>
-          <div className="flex justify-between">
-            <p>Referred By: </p>
-            <p>{state?.test?.invoiceId?.referredBy || "Self"}</p>
-          </div>
-        </div>
-        <div>
-          <div className="flex justify-between">
-            <p>Nature of Exam: </p>
-            <p className="capitalize">{state?.test?.category?.nature}</p>
-          </div>
-        </div>
-        <div>
-          <div className="flex justify-between">
-            <p>Recieving Date: </p>
-            <p className="capitalize">{formatDate(state?.test?.createdAt)}</p>
-          </div>
-          <div className="flex justify-between">
-            <p>Age: </p>
-            <p>{state?.test?.patient?.age}years</p>
-          </div>
-          <div className="flex justify-between">
-            <p>Sex: </p>
-            <p>{state?.test?.patient?.gender}</p>
-          </div>
-        </div>
-      </div>
-      <h1 className="text-3xl text-center mb-4 border w-fit mx-auto px-2 py-1 italic font-semibold">
-        {state.test?.category?.name}
-      </h1>
-      {state?.test?.category?.type === "description" && !state.fileUpToggle && (
-        <>
-          <RichTextUpdate id={testId}></RichTextUpdate>
-          <button
-            onClick={() => {
-              dispatch({
-                type: "TOGGLE_FILE_UPLOAD",
-                payload: true,
-              });
-            }}
-            className="btn btn-sm bg-tahiti-cyan border-0 mt-2"
-          >
-            Upload File instead
-          </button>
-        </>
-      )}
-      {state?.test?.category?.type === "main" && !state.fileUpToggle && (
-        <div className="overflow-x-auto">
-          <table className="table w-full">
-            {/* head */}
-            <thead>
-              <tr className="text-center">
-                <th className="text-sm py-2">Test</th>
-                <th className="text-sm py-2">Result</th>
-                <th className="text-sm py-2">Normal Value</th>
-              </tr>
-            </thead>
-            <tbody>
-              {state?.test?.results?.map((test) => (
-                <tr key={test?._id}>
-                  <td className="py-2">{test?.test?.name}</td>
-                  <td className="text-center py-2">
-                    <input
-                      type="text"
-                      placeholder={test?.result || "Enter result"}
-                      className="input input-bordered input-sm border-tahiti-dark px-2 focus:outline-none"
-                      onKeyDown={(e) => handleKeyDown(e, test?._id)}
-                    />
-                  </td>
-                  <td className="text-center py-2">
-                    {test?.test?.normalValue}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          <div className="flex justify-center items-center gap-x-4 mt-4">
-            <button
-              onClick={handleSubmit}
-              className="btn btn-sm bg-tahiti-primary border-0 "
-            >
-              Confirm
-            </button>
-            <button
-              onClick={() => {
-                dispatch({
-                  type: "TOGGLE_FILE_UPLOAD",
-                  payload: true,
-                });
-              }}
-              className="btn btn-sm bg-tahiti-cyan border-0"
-            >
-              Upload File instead
-            </button>
+          <div className="space-y-1">
+            <p className="text-slate-500">
+              Age / Sex:{" "}
+              <strong className="text-slate-900">
+                {test?.patient?.age} yrs • {test?.patient?.gender}
+              </strong>
+            </p>
           </div>
         </div>
-      )}
-      {(state?.test?.category?.type === "file" || state.fileUpToggle) && (
-        <>
-          {state.fileUrl ? (
-            <div>
-              <div>
-                <p className="text-center mb-2 text-lg">
-                  Preview of <b>{state.image?.name} </b>!{" "}
-                  <span
-                    onClick={() => {
-                      URL.revokeObjectURL(state.fileUrl);
-                      dispatch({ type: "SET_FILE_URL", payload: "" });
-                      dispatch({ type: "SET_IMAGE", payload: null });
-                    }}
-                    className="hover:underline cursor-pointer"
-                  >
-                    remove?
-                  </span>
-                </p>
-                <iframe
-                  className="mx-auto rounded-lg"
-                  src={state.fileUrl}
-                  width="100%"
-                  height={window.innerHeight}
-                />
-              </div>
+
+        {/* Rich Text Mode */}
+        {test?.category?.type === "description" && !fileUpToggle && (
+          <div className="space-y-4">
+            <RichTextUpdate id={testId} initialTest={test} />
+            <div className="pt-3 border-t border-slate-100">
               <button
-                onClick={handleFileUpload}
-                className="btn btn-sm bg-tahiti-primary border-0 block mx-auto mt-4"
+                type="button"
+                onClick={() => setFileUpToggle(true)}
+                className="hms-btn-outline text-xs"
               >
-                Confirm
+                <FaFileUpload className="w-3.5 h-3.5" />
+                Upload PDF Report Instead
               </button>
             </div>
-          ) : (
-            <div className="flex gap-x-4 items-center justify-center">
-              {state?.test?.category?.type === "main" && (
-                <button
-                  onClick={() => {
-                    dispatch({
-                      type: "TOGGLE_FILE_UPLOAD",
-                      payload: false,
-                    });
-                  }}
-                  className="btn btn-sm bg-tahiti-cyan border-0"
-                >
-                  Revert Back
-                </button>
-              )}
-              <p for="password" className="font-medium mr-4">
-                Choose File:{" "}
-              </p>
-              <label htmlFor="file-upload">
-                <FaFileUpload className="text-2xl cursor-pointer" />
-              </label>
-              <input
-                id="file-upload"
-                type="file"
-                onChange={selectFile}
-                className="hidden"
-                accept="application/pdf"
-              />
+          </div>
+        )}
+
+        {/* Structured Parameter Table Mode */}
+        {test?.category?.type === "main" && !fileUpToggle && (
+          <form onSubmit={handleMainSubmit} className="space-y-5">
+            <div className="overflow-x-auto rounded-xl border border-slate-200">
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="bg-slate-50 border-b border-slate-200 text-xs font-bold uppercase tracking-wider text-slate-600">
+                    <th className="py-3 px-4">Test Parameter</th>
+                    <th className="py-3 px-4">Observed Result</th>
+                    <th className="py-3 px-4 text-right">Reference Range</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 text-sm">
+                  {(test?.results || []).map((row) => (
+                    <tr key={row._id}>
+                      <td className="py-3 px-4 font-semibold text-slate-800">
+                        {row?.test?.name}
+                      </td>
+                      <td className="py-2.5 px-4">
+                        <input
+                          type="text"
+                          value={resultsMap[row._id] ?? ""}
+                          onChange={(e) =>
+                            setResultsMap((prev) => ({
+                              ...prev,
+                              [row._id]: e.target.value,
+                            }))
+                          }
+                          placeholder="Enter clinical result..."
+                          className="hms-input py-1.5 text-sm"
+                        />
+                      </td>
+                      <td className="py-3 px-4 text-right text-xs font-mono text-slate-500">
+                        {row?.test?.normalValue || "—"}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
-          )}
-        </>
-      )}
+
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <button
+                type="button"
+                onClick={() => setFileUpToggle(true)}
+                className="hms-btn-outline text-xs"
+              >
+                <FaFileUpload className="w-3.5 h-3.5" />
+                Upload PDF Instead
+              </button>
+              <button type="submit" disabled={saving} className="hms-btn-primary">
+                <FaSave className="w-4 h-4" />
+                {saving ? "Publishing..." : "Publish Results"}
+              </button>
+            </div>
+          </form>
+        )}
+
+        {/* PDF File Upload Mode */}
+        {isFileMode && (
+          <div className="space-y-5">
+            {fileUrl ? (
+              <div className="space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs sm:text-sm">
+                  <span className="font-semibold text-emerald-900 truncate">
+                    Preview: {pdfFile?.name}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      URL.revokeObjectURL(fileUrl);
+                      setFileUrl("");
+                      setPdfFile(null);
+                    }}
+                    className="text-rose-600 font-bold hover:underline"
+                  >
+                    Remove File
+                  </button>
+                </div>
+                <iframe
+                  title="PDF Preview"
+                  className="w-full h-[460px] rounded-xl border border-slate-200"
+                  src={fileUrl}
+                />
+                <div className="flex justify-end gap-3">
+                  <button
+                    type="button"
+                    onClick={handleFileUpload}
+                    className="hms-btn-primary"
+                  >
+                    <FaFileUpload className="w-4 h-4" />
+                    Confirm & Publish PDF
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="border-2 border-dashed border-slate-300 rounded-2xl p-8 text-center bg-slate-50/50 space-y-4">
+                <div className="w-14 h-14 mx-auto rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                  <FaFileUpload className="w-7 h-7" />
+                </div>
+                <div>
+                  <p className="text-sm font-bold text-slate-800">
+                    Upload Diagnostic Report (PDF)
+                  </p>
+                  <p className="text-xs text-slate-500 mt-1">
+                    Select a PDF file from your device to attach to Report #{test.serialId}
+                  </p>
+                </div>
+                <div className="flex justify-center gap-3 flex-wrap">
+                  {test?.category?.type !== "file" && (
+                    <button
+                      type="button"
+                      onClick={() => setFileUpToggle(false)}
+                      className="hms-btn-outline text-xs"
+                    >
+                      <FaUndo className="w-3.5 h-3.5" />
+                      Back to Editor
+                    </button>
+                  )}
+                  <label htmlFor="file-upload" className="hms-btn-primary text-xs">
+                    <FaFileUpload className="w-3.5 h-3.5" />
+                    Choose PDF File
+                  </label>
+                  <input
+                    id="file-upload"
+                    type="file"
+                    onChange={selectFile}
+                    className="hidden"
+                    accept="application/pdf"
+                  />
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
     </div>
   );
 };

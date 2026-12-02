@@ -1,77 +1,85 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import { FiPlus } from "react-icons/fi";
 import CategoryRow from "./CategoryRow";
-import { useEffect } from "react";
-import { useState } from "react";
 import Spinner from "../../../Shared/Spinner";
+import PageHeader from "../../../Shared/PageHeader";
+import EmptyState from "../../../Shared/EmptyState";
+import { apiFetch } from "../../../../services/api";
 
 const AllCategories = () => {
-  const [loading, setLoading] = useState(null);
+  const [loading, setLoading] = useState(true);
   const [categories, setCategories] = useState([]);
   const [refetch, setRefetch] = useState(true);
-  const [count, setCount] = useState(0);
 
   useEffect(() => {
+    let active = true;
     setLoading(true);
-    fetch(`https://hms-server-uniceh.vercel.app/api/v1/category/all`, {
-      headers: {
-        Authorization: `Bearer ${localStorage.getItem("LoginToken")}`,
-      },
-    })
-      .then((res) => res.json())
-      .then((data) => {
-        setCount(data?.total);
+    apiFetch("/category/all").then((data) => {
+      if (active) {
+        setCategories(data?.data || []);
         setLoading(false);
-        setCategories(data?.data);
-      });
+      }
+    });
+    return () => {
+      active = false;
+    };
   }, [refetch]);
 
-  if (loading) return <Spinner></Spinner>;
-  else if (!count)
-    return (
-      <>
-        <h2 className="text-tahiti-red text-center mt-60 text-3xl">
-          No Categories Found
-        </h2>
-        <Link to="/category/new">
-          <button className=" lg:my-5 font-semibold p-1 rounded-md btn-ghost block mx-auto bg-tahiti-darkGreen text-tahiti-white px-4">
-            Add New Category
-          </button>
-        </Link>
-      </>
-    );
+  if (loading) return <Spinner label="Loading test catalog..." />;
 
   return (
-    <div className="p-10">
-      <h1 className="text-3xl font-bold ">Test Categories: {count}</h1>
-      <Link to="/category/new">
-        <button className=" lg:my-5 font-semibold px-2 py-1 text-xs rounded-md bg-tahiti-darkGreen text-tahiti-white">
-          Add New
-        </button>
-      </Link>
-      <div className="overflow-x-auto">
-        <table className="table w-full text-sm bg-tahiti-white">
-          <thead>
-            <tr>
-              <th className=" py-2" >Sl</th>
-              <th className=" py-2">Name</th>
-              <th className="text-center py-2">Details</th>
-              <th className="text-center py-2">Delete</th>
-            </tr>
-          </thead>
-          <tbody>
-            {categories.map((category, i) => (
-              <CategoryRow
-                key={category._id}
-                category={category}
-                i={i}
-                refetch={refetch}
-                setRefetch={setRefetch}
-              ></CategoryRow>
-            ))}
-          </tbody>
-        </table>
-      </div>
+    <div>
+      <PageHeader
+        title="Diagnostic Test Catalog"
+        count={categories.length}
+        subtitle="Manage top-level diagnostic departments, subcategories, pricing, and lab parameters"
+        actions={
+          <Link to="/category/new" className="hms-btn-primary">
+            <FiPlus className="w-4 h-4" />
+            New Category
+          </Link>
+        }
+      />
+
+      {categories.length === 0 ? (
+        <EmptyState
+          title="No Test Categories Found"
+          description="Create a diagnostic department (e.g., Hematology, Radiology) to organize tests."
+          action={
+            <Link to="/category/new" className="hms-btn-primary">
+              Add Category
+            </Link>
+          }
+        />
+      ) : (
+        <div className="hms-card overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse">
+              <thead>
+                <tr className="bg-slate-50/80 border-b border-slate-100 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                  <th className="py-3 px-4">#</th>
+                  <th className="py-3 px-4">Department / Category</th>
+                  <th className="py-3 px-4 hidden md:table-cell">Description</th>
+                  <th className="py-3 px-4">Tests</th>
+                  <th className="py-3 px-4 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 text-sm">
+                {categories.map((category, i) => (
+                  <CategoryRow
+                    key={category._id}
+                    category={category}
+                    i={i}
+                    refetch={refetch}
+                    setRefetch={setRefetch}
+                  />
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

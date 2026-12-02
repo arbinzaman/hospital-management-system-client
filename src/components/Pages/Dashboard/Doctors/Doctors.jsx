@@ -1,8 +1,14 @@
-import React, { useEffect } from "react";
+import React, { useEffect, useReducer } from "react";
 import { Link } from "react-router-dom";
+import { FiPlus } from "react-icons/fi";
 import Spinner from "../../../Shared/Spinner";
-import { MdSearch } from "react-icons/md";
-import { useReducer } from "react";
+import Avatar from "../../../Shared/Avatar";
+import StatusBadge from "../../../Shared/StatusBadge";
+import PageHeader from "../../../Shared/PageHeader";
+import SearchFilterBar from "../../../Shared/SearchFilterBar";
+import Pagination from "../../../Shared/Pagination";
+import EmptyState from "../../../Shared/EmptyState";
+import { apiFetch } from "../../../../services/api";
 
 const initialState = {
   key: "",
@@ -13,252 +19,196 @@ const initialState = {
   count: 0,
   pageNumber: 1,
   size: 10,
-  search: null,
+  search: false,
 };
 
 const reducer = (state, action) => {
   switch (action.type) {
     case "SET_KEY":
-      return {
-        ...state,
-        key: action.payload,
-      };
+      return { ...state, key: action.payload };
     case "SET_VALUE":
-      return {
-        ...state,
-        value: action.payload,
-      };
+      return { ...state, value: action.payload };
     case "SET_LOADING":
+      return { ...state, loading: action.payload };
+    case "SET_DATA":
       return {
         ...state,
-        loading: action.payload,
-      };
-    case "SET_DOCTORS":
-      return {
-        ...state,
-        doctors: action.payload,
+        doctors: action.payload.data || [],
+        count: action.payload.total || 0,
+        loading: false,
       };
     case "SET_REFETCH":
-      return {
-        ...state,
-        refetch: !state.refetch,
-      };
-    case "SET_COUNT":
-      return {
-        ...state,
-        count: action.payload,
-      };
+      return { ...state, refetch: !state.refetch };
     case "SET_PAGENUMBER":
-      return {
-        ...state,
-        pageNumber: action.payload,
-      };
-    case "SET_SIZE":
-      return {
-        ...state,
-        size: action.payload,
-      };
+      return { ...state, pageNumber: action.payload };
     case "SET_SEARCH":
-      return {
-        ...state,
-        search: action.payload,
-      };
+      return { ...state, search: action.payload };
+    case "CLEAR_SEARCH":
+      return { ...state, key: "", value: "", pageNumber: 1, search: false, refetch: !state.refetch };
     default:
       return state;
   }
 };
 
+const FILTER_OPTIONS = [
+  { value: "firstName", label: "First Name" },
+  { value: "lastName", label: "Last Name" },
+  { value: "email", label: "Email" },
+  { value: "phone", label: "Phone" },
+  { value: "serialId", label: "Doctor ID" },
+  { value: "status", label: "Status" },
+];
+
+const DROPDOWN_MAP = {
+  status: [
+    { value: "active", label: "Active" },
+    { value: "inactive", label: "Inactive" },
+  ],
+};
+
 const Doctors = () => {
   const [state, dispatch] = useReducer(reducer, initialState);
-  const pages = Math.ceil(state.count / state.size);
 
-  const increasePageNumber = () => {
-    if (state.pageNumber < pages) {
-      dispatch({ type: "SET_PAGENUMBER", payload: state.pageNumber + 1 });
-    }
-  };
-
-  const decreasePageNumber = () => {
-    if (state.pageNumber > 1) {
-      dispatch({ type: "SET_PAGENUMBER", payload: state.pageNumber - 1 });
-    } else {
-      dispatch({ type: "SET_PAGENUMBER", payload: 1 });
-    }
-  };
-
-  // ALL Doctors Fetch Api
   useEffect(() => {
-    dispatch({ type: "SET_LOADING", payload: true });
-    dispatch({
-      type: "SET_SEARCH",
-      payload: state.key && state.value ? true : false,
-    });
-    fetch(
-      `https://hms-server-uniceh.vercel.app/api/v1/user/all-doctors?page=${state.pageNumber}&limit=${state.size}&key=${state.key}&value=${state.value}`,
-      {
-        headers: {
-          Authorization: `Bearer ${localStorage.getItem("LoginToken")}`,
-        },
-      }
-    )
-      .then((res) => res.json())
-      .then((data) => {
-        dispatch({ type: "SET_LOADING", payload: false });
-        dispatch({ type: "SET_DOCTORS", payload: data?.data });
-        dispatch({ type: "SET_COUNT", payload: data?.total });
+    let active = true;
+    const load = async () => {
+      dispatch({ type: "SET_LOADING", payload: true });
+      dispatch({
+        type: "SET_SEARCH",
+        payload: Boolean(state.key && state.value),
       });
+      const qs = new URLSearchParams({
+        page: state.pageNumber,
+        limit: state.size,
+        key: state.key,
+        value: state.value,
+      });
+      const data = await apiFetch(`/user/all-doctors?${qs.toString()}`);
+      if (active) dispatch({ type: "SET_DATA", payload: data || {} });
+    };
+    load();
+    return () => {
+      active = false;
+    };
   }, [state.pageNumber, state.size, state.refetch]);
 
-  if (state.loading) return <Spinner></Spinner>;
-
-  if (!state.count)
-    return (
-      <>
-        <h2 className="text-tahiti-red text-center mt-60 text-5xl ">
-          No Doctor Found
-        </h2>
-        {state.key || state.value ? (
-          <button
-            onClick={() => {
-              dispatch({ type: "SET_KEY", payload: "" });
-              dispatch({ type: "SET_VALUE", payload: "" });
-              dispatch({ type: "SET_REFETCH" });
-            }}
-            className="lg:my-5 font-semibold p-1 rounded-md btn-ghost block mx-auto bg-tahiti-darkGreen text-tahiti-white px-4"
-          >
-            Go Back
-          </button>
-        ) : (
-          <Link to={"/"}>
-            <button className="lg:my-5 font-semibold p-1 rounded-md btn-ghost block mx-auto bg-tahiti-darkGreen text-tahiti-white px-4">
-              Back to Dashboard
-            </button>
-          </Link>
-        )}
-      </>
-    );
+  if (state.loading) return <Spinner label="Loading physicians..." />;
 
   return (
-    <div className="p-10">
-      <h1 className="text-3xl font-bold ">Doctor : {state.count}</h1>
-      <div className="flex justify-between my-2">
-        <Link to="/signup">
-          <button className=" lg:mb-5 lg:mt-5 text-xs font-semibold p-1 rounded-md btn-ghost bg-tahiti-darkGreen text-tahiti-white">
-            Add New
-          </button>
-        </Link>
-        <div className=" flex gap-2 lg:mt-5 ">
-          <select
-            type="text"
-            onChange={(e) =>
-              dispatch({ type: "SET_KEY", payload: e.target.value })
-            }
-            className="select select-xs focus:outline-none bg-tahiti-primary font-bold  text-tahiti-white "
-          >
-            <option disabled selected>
-              Select
-            </option>
-            <option value={"firstName"}>First Name</option>
-            <option value={"lastName"}>Last Name</option>
-            <option value={"email"}>Email</option>
-            <option value={"phone"}>Phone</option>
-            <option value={"serialId"}>Serial Id</option>
-            <option value={"status"}>Status</option>
-          </select>
-          <input
-            type="text"
-            onChange={(e) =>
-              dispatch({ type: "SET_VALUE", payload: e.target.value })
-            }
-            className="input input-bordered input-info focus:outline-none input-xs  max-w-xs"
-          />
-          <button
-            onClick={() => {
-              if (state.key && state.value) dispatch({ type: "SET_REFETCH" });
-              else toast.error("Please select from options to search");
+    <div>
+      <PageHeader
+        title="Doctors Directory"
+        count={state.count}
+        subtitle="Manage specialist physicians, credentials, and duty availability"
+        actions={
+          <Link to="/signup" className="hms-btn-primary text-xs">
+            <FiPlus className="w-4 h-4" />
+            Add Doctor
+          </Link>
+        }
+      />
+
+      <div className="hms-card overflow-hidden">
+        <div className="p-4 border-b border-slate-100">
+          <SearchFilterBar
+            options={FILTER_OPTIONS}
+            dropdownMap={DROPDOWN_MAP}
+            selectedKey={state.key}
+            value={state.value}
+            onKeyChange={(val) => dispatch({ type: "SET_KEY", payload: val })}
+            onValueChange={(val) => dispatch({ type: "SET_VALUE", payload: val })}
+            onSearch={() => {
+              dispatch({ type: "SET_PAGENUMBER", payload: 1 });
+              dispatch({ type: "SET_REFETCH" });
             }}
-            type="submit"
-            className="btn btn-xs"
-          >
-            <MdSearch className="cursor-pointer mx-auto" />
-          </button>
+            onClear={() => dispatch({ type: "CLEAR_SEARCH" })}
+            isActiveSearch={state.search}
+            placeholder="Search doctors..."
+          />
         </div>
-      </div>
-      <div className="overflow-x-auto text-sm">
-        {state.search && (
-          <p className="mb-2">
-            Showing results for doctors with <b>{state.key}</b> of{" "}
-            <b>{state.value}</b>{" "}
-            <button
-              className="btn btn-xs bg-tahiti-grey text-tahiti-red"
-              onClick={() => {
-                dispatch({ type: "SET_KEY", payload: "" });
-                dispatch({ type: "SET_VALUE", payload: "" });
-                dispatch({ type: "SET_REFETCH" });
-              }}
-            >
-              X
-            </button>{" "}
-          </p>
+
+        {state.doctors.length === 0 ? (
+          <div className="p-6">
+            <EmptyState
+              title="No Doctors Found"
+              action={
+                state.search ? (
+                  <button
+                    onClick={() => dispatch({ type: "CLEAR_SEARCH" })}
+                    className="hms-btn-dark"
+                  >
+                    Clear Filter
+                  </button>
+                ) : (
+                  <Link to="/signup" className="hms-btn-primary">
+                    Add Doctor
+                  </Link>
+                )
+              }
+            />
+          </div>
+        ) : (
+          <>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="bg-slate-50/80 border-b border-slate-100 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                    <th className="py-3 px-4">#</th>
+                    <th className="py-3 px-4">Physician</th>
+                    <th className="py-3 px-4 hidden md:table-cell">ID</th>
+                    <th className="py-3 px-4 hidden sm:table-cell">Specialty</th>
+                    <th className="py-3 px-4 hidden lg:table-cell">Contact</th>
+                    <th className="py-3 px-4">Status</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 text-sm">
+                  {state.doctors.map((doctor, i) => {
+                    const name = `${doctor.firstName} ${doctor.lastName}`;
+                    return (
+                      <tr key={doctor._id} className="hover:bg-emerald-50/30">
+                        <td className="py-3 px-4 text-xs font-semibold text-slate-400">
+                          {(state.pageNumber - 1) * state.size + i + 1}
+                        </td>
+                        <td className="py-3 px-4 whitespace-nowrap">
+                          <div className="flex items-center gap-3">
+                            <Avatar src={doctor.imageURL} name={name} size="sm" />
+                            <div>
+                              <p className="font-bold text-slate-900">{name}</p>
+                              <p className="text-xs text-slate-500">{doctor.email}</p>
+                            </div>
+                          </div>
+                        </td>
+                        <td className="py-3 px-4 font-mono text-xs text-slate-600 hidden md:table-cell whitespace-nowrap">
+                          {doctor.serialId}
+                        </td>
+                        <td className="py-3 px-4 text-xs font-medium text-slate-700 hidden sm:table-cell whitespace-nowrap">
+                          {doctor.specialty || "General Medicine"}
+                        </td>
+                        <td className="py-3 px-4 text-xs text-slate-600 hidden lg:table-cell whitespace-nowrap">
+                          {doctor.phone}
+                        </td>
+                        <td className="py-3 px-4 whitespace-nowrap">
+                          <StatusBadge
+                            variant={doctor.status === "active" ? "success" : "neutral"}
+                            dot
+                          >
+                            {doctor.status}
+                          </StatusBadge>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+            <Pagination
+              page={state.pageNumber}
+              totalCount={state.count}
+              pageSize={state.size}
+              onPageChange={(p) => dispatch({ type: "SET_PAGENUMBER", payload: p })}
+            />
+          </>
         )}
-        <table className="table w-full">
-          <thead>
-            <tr>
-              <th className="text-center">Sl</th>
-              <th className="text-center">Id</th>
-              <th className="text-center">First Name</th>
-              <th className="text-center">Last Name</th>
-              <th className="text-center">Email</th>
-              <th className="text-center">Phone</th>
-              <th className="text-center">Status</th>
-            </tr>
-          </thead>
-          <tbody>
-            {state.doctors.map((doctor, i) => (
-              <tr key={doctor._id}>
-                <th className="text-center">{i + 1}</th>
-                <td className="text-center">{doctor?.serialId}</td>
-                <td className="text-center">{doctor?.firstName}</td>
-                <td className="text-center">{doctor?.lastName}</td>
-                <td className="text-center">{doctor?.email}</td>
-                <td className="text-center">{doctor?.phone}</td>
-                <td className="text-center capitalize">{doctor?.status}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-
-      {/* Pagination Button */}
-
-      <div className="flex flex-col items-center mt-5 mb-5">
-        <span className="text-sm text-gray-700 dark:text-gray-400">
-          Showing Page{" "}
-          <span className="font-semibold text-gray-900 dark:text-white">
-            {state.pageNumber}
-          </span>
-          <span className="font-semibold text-gray-900 dark:text-white"></span>{" "}
-          of{" "}
-          <span className="font-semibold text-gray-900 dark:text-white">
-            {pages}
-          </span>{" "}
-          Pages
-        </span>
-
-        <div className="inline-flex mt-2 xs:mt-0">
-          <button
-            onClick={decreasePageNumber}
-            className="px-2 py-1 text-xs font-medium bg-tahiti-primary text-tahiti-white rounded-l  dark:hover:bg-tahiti-darkGreen dark:hover:text-tahiti-white"
-          >
-            Prev
-          </button>
-          <button
-            onClick={increasePageNumber}
-            className="px-2 py-1 text-xs font-medium bg-tahiti-primary text-tahiti-white   border-0 border-l  rounded-r dark:hover:bg-tahiti-darkGreen dark:hover:text-tahiti-white"
-          >
-            Next
-          </button>
-        </div>
       </div>
     </div>
   );
