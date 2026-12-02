@@ -37,37 +37,49 @@ const InvoiceRow = ({ invoice, i, isAdmin, setRefetch }) => {
 
   return (
     <tr className="hover:bg-emerald-50/30 transition-colors">
-      <td className="py-3 px-4 text-xs font-semibold text-slate-400">{i + 1}</td>
-      <td className="py-3 px-4 font-mono text-xs font-semibold text-slate-700 whitespace-nowrap">
+      <td className="py-3 px-3 text-xs font-semibold text-slate-400 hidden lg:table-cell">
+        {i + 1}
+      </td>
+      <td className="py-3 px-3 font-mono text-xs font-semibold text-slate-700 whitespace-nowrap hidden sm:table-cell">
         {invoice?.serialId}
       </td>
-      <td className="py-3 px-4 font-semibold text-slate-900 whitespace-nowrap">
-        {invoice?.patient?.name || "N/A"}
+      <td className="py-3 px-2.5 sm:px-3 min-w-0">
+        <p className="font-semibold text-slate-900 truncate max-w-[115px] sm:max-w-[200px]">
+          {invoice?.patient?.name || "N/A"}
+        </p>
+        <p className="font-mono text-[10px] text-slate-400 sm:hidden truncate max-w-[115px]">
+          {invoice?.serialId}
+        </p>
+        <div className="mt-1 sm:hidden">
+          <StatusBadge variant={isPaid ? "success" : "danger"} dot>
+            {isPaid ? "Paid" : `Due ${formatCurrency(invoice?.dueAmount)}`}
+          </StatusBadge>
+        </div>
       </td>
-      <td className="py-3 px-4 text-xs text-slate-500 hidden md:table-cell whitespace-nowrap">
+      <td className="py-3 px-2.5 sm:px-3 text-xs text-slate-500 hidden lg:table-cell whitespace-nowrap">
         {formatDate(invoice?.createdAt)}
       </td>
-      <td className="py-3 px-4 font-bold text-slate-900 whitespace-nowrap">
+      <td className="py-3 px-2 sm:px-3 font-bold text-slate-900 whitespace-nowrap text-xs sm:text-sm">
         {formatCurrency(invoice?.grand_total)}
       </td>
-      <td className="py-3 px-4 font-semibold whitespace-nowrap">
+      <td className="py-3 px-2.5 sm:px-3 font-semibold whitespace-nowrap hidden md:table-cell">
         <span className={isPaid ? "text-slate-400" : "text-amber-600"}>
           {formatCurrency(invoice?.dueAmount)}
         </span>
       </td>
-      <td className="py-3 px-4 whitespace-nowrap">
+      <td className="py-3 px-2.5 sm:px-3 whitespace-nowrap hidden sm:table-cell">
         <StatusBadge variant={isPaid ? "success" : "danger"} dot>
           {isPaid ? "Paid" : "Due"}
         </StatusBadge>
       </td>
-      <td className="py-3 px-4 whitespace-nowrap">
-        <div className="flex items-center justify-end gap-1.5">
+      <td className="py-3 px-2 sm:px-3 whitespace-nowrap">
+        <div className="flex items-center justify-end gap-1">
           <Link
             to={`/payment/invoice/${invoice._id}`}
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-50 text-emerald-700 hover:bg-emerald-500 hover:text-white transition"
+            className="inline-flex items-center gap-1 px-2 sm:px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-50 text-emerald-700 hover:bg-emerald-500 hover:text-white transition"
           >
             <FaEye className="w-3.5 h-3.5" />
-            Receipt
+            <span>Receipt</span>
           </Link>
           {isAdmin && (
             <button

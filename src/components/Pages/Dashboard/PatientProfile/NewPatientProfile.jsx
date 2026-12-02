@@ -287,23 +287,24 @@ const NewPatientProfile = ({ qr = false }) => {
 
           {/* Right Column: Tabbed Clinical Records */}
           <div className="lg:col-span-7 hms-card overflow-hidden flex flex-col">
-            <div className="px-4 sm:px-6 pt-4 border-b border-slate-100 flex items-center gap-1.5 overflow-x-auto">
+            <div className="px-2 sm:px-6 pt-3 sm:pt-4 border-b border-slate-100 grid grid-cols-3 sm:flex sm:items-center sm:gap-2">
               {[
-                { key: "reports", label: "Lab Reports", count: patient.tests?.length || 0 },
-                { key: "invoices", label: "Invoices", count: patient.invoices?.length || 0 },
-                { key: "prescriptions", label: "Prescriptions", count: appointments.length },
+                { key: "reports", label: "Lab Reports", mobileLabel: "Reports", count: patient.tests?.length || 0 },
+                { key: "invoices", label: "Invoices", mobileLabel: "Invoices", count: patient.invoices?.length || 0 },
+                { key: "prescriptions", label: "Prescriptions", mobileLabel: "Rx", count: appointments.length },
               ].map((tab) => (
                 <button
                   key={tab.key}
                   type="button"
                   onClick={() => setActiveTab(tab.key)}
-                  className={`px-4 py-2.5 text-xs sm:text-sm font-bold border-b-2 transition whitespace-nowrap flex items-center gap-2 ${
+                  className={`px-2 sm:px-4 py-2.5 text-xs sm:text-sm font-bold border-b-2 transition whitespace-nowrap flex items-center justify-center sm:justify-start gap-1.5 ${
                     activeTab === tab.key
                       ? "border-emerald-500 text-emerald-700"
                       : "border-transparent text-slate-500 hover:text-slate-800"
                   }`}
                 >
-                  <span>{tab.label}</span>
+                  <span className="sm:hidden">{tab.mobileLabel}</span>
+                  <span className="hidden sm:inline">{tab.label}</span>
                   <span
                     className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
                       activeTab === tab.key

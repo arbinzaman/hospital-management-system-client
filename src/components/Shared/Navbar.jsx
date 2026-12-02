@@ -1,6 +1,6 @@
 import React from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { FiLogOut, FiMenu, FiRefreshCw, FiShield, FiX } from "react-icons/fi";
+import { FiChevronDown, FiLogOut, FiMenu, FiRefreshCw, FiShield, FiX } from "react-icons/fi";
 import { FaHeartbeat } from "react-icons/fa";
 import Swal from "sweetalert2";
 import { toast } from "react-toastify";
@@ -87,11 +87,29 @@ const Navbar = ({ sidebarOpen, onToggleSidebar }) => {
             <div className="flex items-center gap-1.5 min-w-0">
               <div className="relative flex items-center min-w-0">
                 <FiShield className="w-3.5 h-3.5 text-emerald-300 absolute left-2.5 pointer-events-none hidden sm:block" />
+                {/* Mobile concise role switcher */}
                 <select
                   aria-label="Switch demo role"
                   value={user?.email || ""}
                   onChange={handleRoleSwitch}
-                  className="bg-white/10 hover:bg-white/15 text-white text-[11px] sm:text-xs font-semibold rounded-xl pl-2 sm:pl-8 pr-5 sm:pr-6 py-2 border border-white/15 focus:outline-none focus:ring-2 focus:ring-emerald-400/40 cursor-pointer w-[96px] sm:w-auto truncate"
+                  className="sm:hidden appearance-none bg-white/10 hover:bg-white/15 text-white text-[11px] font-semibold rounded-xl pl-2.5 pr-6 py-2 border border-white/15 focus:outline-none focus:ring-2 focus:ring-emerald-400/40 cursor-pointer max-w-[116px]"
+                >
+                  {demoAccounts.map((acc) => (
+                    <option
+                      key={acc._id}
+                      value={acc.email}
+                      className="text-slate-900 bg-white"
+                    >
+                      {acc.label}
+                    </option>
+                  ))}
+                </select>
+                {/* Desktop full role switcher */}
+                <select
+                  aria-label="Switch demo role"
+                  value={user?.email || ""}
+                  onChange={handleRoleSwitch}
+                  className="hidden sm:block appearance-none bg-white/10 hover:bg-white/15 text-white text-xs font-semibold rounded-xl pl-8 pr-8 py-2 border border-white/15 focus:outline-none focus:ring-2 focus:ring-emerald-400/40 cursor-pointer"
                 >
                   {demoAccounts.map((acc) => (
                     <option
@@ -103,6 +121,7 @@ const Navbar = ({ sidebarOpen, onToggleSidebar }) => {
                     </option>
                   ))}
                 </select>
+                <FiChevronDown className="w-3.5 h-3.5 text-emerald-200 absolute right-2 sm:right-2.5 pointer-events-none" />
               </div>
 
               <button

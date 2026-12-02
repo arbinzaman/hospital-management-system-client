@@ -193,14 +193,14 @@ const AllInvoice = () => {
               <table className="w-full text-left border-collapse">
                 <thead>
                   <tr className="bg-slate-50/80 border-b border-slate-100 text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                    <th className="py-3 px-4">#</th>
-                    <th className="py-3 px-4">Invoice ID</th>
-                    <th className="py-3 px-4">Patient</th>
-                    <th className="py-3 px-4 hidden md:table-cell">Date</th>
-                    <th className="py-3 px-4">Grand Total</th>
-                    <th className="py-3 px-4">Due</th>
-                    <th className="py-3 px-4">Status</th>
-                    <th className="py-3 px-4 text-right">Actions</th>
+                    <th className="py-3 px-3 hidden lg:table-cell">#</th>
+                    <th className="py-3 px-3 hidden sm:table-cell">Invoice ID</th>
+                    <th className="py-3 px-3">Patient</th>
+                    <th className="py-3 px-3 hidden lg:table-cell">Date</th>
+                    <th className="py-3 px-3">Total</th>
+                    <th className="py-3 px-3 hidden md:table-cell">Due</th>
+                    <th className="py-3 px-3 hidden sm:table-cell">Status</th>
+                    <th className="py-3 px-3 text-right">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 text-sm">

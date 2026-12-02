@@ -41,10 +41,10 @@ const AppointmentsRow = ({ appointment, index, isAdmin, setRefetch }) => {
 
   return (
     <tr className="hover:bg-emerald-50/30 transition-colors">
-      <td className="py-3 px-4 text-xs font-semibold text-slate-400">
+      <td className="py-3 px-3 text-xs font-semibold text-slate-400 hidden xl:table-cell">
         {index + 1}
       </td>
-      <td className="py-3 px-4 whitespace-nowrap">
+      <td className="py-3 px-3 whitespace-nowrap hidden md:table-cell">
         <p className="font-mono text-xs font-semibold text-slate-700">
           {appointment?.serialId}
         </p>
@@ -52,24 +52,44 @@ const AppointmentsRow = ({ appointment, index, isAdmin, setRefetch }) => {
           {formatDate(appointment?.createdAt)}
         </p>
       </td>
-      <td className="py-3 px-4 whitespace-nowrap">
+      <td className="py-3 px-3 min-w-0">
         <Link
           to={`/patient/newpatientprofile/${appointment?.patient?._id}`}
-          className="font-semibold text-slate-900 hover:text-emerald-600 transition"
+          className="font-semibold text-slate-900 hover:text-emerald-600 transition block truncate max-w-[175px] sm:max-w-[210px]"
         >
           {appointment?.patient?.name}
         </Link>
-        <p className="text-xs text-slate-500">{appointment?.patient?.phone}</p>
+        <p className="text-xs text-slate-500 truncate max-w-[175px] sm:max-w-[210px]">
+          <span className="lg:hidden">
+            {appointment?.appointed_to
+              ? `${appointment.appointed_to.firstName} ${appointment.appointed_to.lastName}`
+              : "Unassigned"}
+            {" • "}
+          </span>
+          <span className="hidden sm:inline">{appointment?.reason || appointment?.patient?.phone}</span>
+          <span className="sm:hidden">{formatDate(appointment?.createdAt)}</span>
+        </p>
+        <div className="flex items-center gap-1.5 mt-1 sm:hidden">
+          <StatusBadge
+            variant={appointment?.paymentCompleted ? "success" : "danger"}
+            dot
+          >
+            {appointment?.paymentCompleted ? "Paid" : "Unpaid"}
+          </StatusBadge>
+          <StatusBadge variant={hasPrescription ? "info" : "warning"}>
+            {hasPrescription ? "Rx" : "Pending"}
+          </StatusBadge>
+        </div>
       </td>
-      <td className="py-3 px-4 hidden lg:table-cell whitespace-nowrap text-xs text-slate-700">
+      <td className="py-3 px-3 hidden lg:table-cell whitespace-nowrap text-xs text-slate-700">
         {appointment?.appointed_to
           ? `${appointment.appointed_to.firstName} ${appointment.appointed_to.lastName}`
           : "Unassigned"}
       </td>
-      <td className="py-3 px-4 hidden md:table-cell text-xs text-slate-600 max-w-[220px] truncate">
+      <td className="py-3 px-3 hidden 2xl:table-cell text-xs text-slate-600 max-w-[200px] truncate">
         {appointment?.reason}
       </td>
-      <td className="py-3 px-4 whitespace-nowrap">
+      <td className="py-3 px-3 whitespace-nowrap hidden sm:table-cell">
         <StatusBadge
           variant={appointment?.paymentCompleted ? "success" : "danger"}
           dot
@@ -79,19 +99,19 @@ const AppointmentsRow = ({ appointment, index, isAdmin, setRefetch }) => {
             : `Unpaid (${formatCurrency(appointment?.amount)})`}
         </StatusBadge>
       </td>
-      <td className="py-3 px-4 whitespace-nowrap">
+      <td className="py-3 px-3 whitespace-nowrap hidden sm:table-cell">
         <StatusBadge variant={hasPrescription ? "info" : "warning"}>
           {hasPrescription ? "Prescribed" : "Pending"}
         </StatusBadge>
       </td>
-      <td className="py-3 px-4 whitespace-nowrap">
-        <div className="flex items-center justify-end gap-1.5">
+      <td className="py-3 px-3 whitespace-nowrap">
+        <div className="flex items-center justify-end gap-1">
           <Link
             to={`/updatepresciption/${appointment?._id}`}
             className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-50 text-emerald-700 hover:bg-emerald-500 hover:text-white transition"
           >
             <FaFilePrescription className="w-3.5 h-3.5" />
-            <span>{hasPrescription ? "View / Edit Rx" : "Prescribe"}</span>
+            <span>{hasPrescription ? "Edit Rx" : "Prescribe"}</span>
           </Link>
           {isAdmin && (
             <button

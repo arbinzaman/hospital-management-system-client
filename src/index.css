@@ -33,7 +33,11 @@
   }
 
   .hms-select {
-    @apply w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-800 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 transition;
+    @apply w-full rounded-xl border border-slate-200 bg-white pl-3.5 pr-9 py-2.5 text-sm text-slate-800 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 transition appearance-none cursor-pointer;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3E%3Cpath stroke='%2364748b' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.75' d='M6 8l4 4 4-4'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 0.65rem center;
+    background-size: 1.1rem 1.1rem;
   }
 
   .hms-label {
@@ -57,23 +61,49 @@
   }
 }
 
-/* Modernized React Calendar */
+/* Modernized React Calendar — full override of Calendar.css defaults */
 .hms-calendar.react-calendar {
   width: 100% !important;
+  max-width: 100% !important;
   border: none !important;
   font-family: inherit !important;
   background: transparent !important;
+  line-height: 1.25 !important;
 }
 
 .hms-calendar .react-calendar__navigation {
-  margin-bottom: 0.75rem;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 2px !important;
+  height: 38px !important;
+  margin-bottom: 0.75rem !important;
 }
 
 .hms-calendar .react-calendar__navigation button {
-  border-radius: 0.65rem;
-  font-weight: 600;
-  color: #1e293b;
-  min-width: 36px;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  border-radius: 0.5rem !important;
+  font-weight: 700 !important;
+  color: #334155 !important;
+  background: transparent !important;
+  min-width: 28px !important;
+  height: 32px !important;
+  padding: 0 4px !important;
+  transition: background-color 0.15s ease, color 0.15s ease !important;
+}
+
+.hms-calendar .react-calendar__navigation__label {
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+  font-size: 0.875rem !important;
+  font-weight: 700 !important;
+  color: #0f172a !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  padding: 0 6px !important;
 }
 
 .hms-calendar .react-calendar__navigation button:enabled:hover,
@@ -82,40 +112,157 @@
   color: #059669 !important;
 }
 
+.hms-calendar .react-calendar__navigation button:disabled {
+  background-color: transparent !important;
+  color: #cbd5e1 !important;
+  cursor: not-allowed !important;
+}
+
 .hms-calendar .react-calendar__month-view__weekdays {
-  text-transform: uppercase;
-  font-size: 0.7rem;
-  font-weight: 700;
-  color: #64748b;
+  text-align: center !important;
+  text-transform: uppercase !important;
+  font-size: 0.68rem !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.03em !important;
+  color: #64748b !important;
+  margin-bottom: 0.25rem !important;
+}
+
+.hms-calendar .react-calendar__month-view__weekdays__weekday {
+  padding: 0.35rem 0 !important;
 }
 
 .hms-calendar .react-calendar__month-view__weekdays abbr {
-  text-decoration: none;
+  text-decoration: none !important;
+  cursor: default !important;
+}
+
+.hms-calendar .react-calendar__month-view__days {
+  row-gap: 3px !important;
 }
 
 .hms-calendar .react-calendar__tile {
-  border-radius: 0.65rem;
-  padding: 0.65em 0.35em;
-  font-size: 0.85rem;
-  font-weight: 500;
-  transition: all 0.15s ease;
+  position: relative !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  border-radius: 0.6rem !important;
+  padding: 0.5rem 0.2rem !important;
+  min-height: 36px !important;
+  font-size: 0.8125rem !important;
+  font-weight: 500 !important;
+  color: #1e293b !important;
+  background: transparent !important;
+  transition: background-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease !important;
 }
 
-.hms-calendar .react-calendar__tile:enabled:hover {
-  background-color: #d1fae5 !important;
+.hms-calendar .react-calendar__year-view .react-calendar__tile,
+.hms-calendar .react-calendar__decade-view .react-calendar__tile,
+.hms-calendar .react-calendar__century-view .react-calendar__tile {
+  padding: 0.85rem 0.35rem !important;
+  min-height: 44px !important;
+  font-size: 0.8125rem !important;
+}
+
+.hms-calendar .react-calendar__month-view__days__day--weekend {
+  color: #be123c !important;
+}
+
+.hms-calendar .react-calendar__month-view__days__day--neighboringMonth,
+.hms-calendar .react-calendar__month-view__days__day--neighboringMonth.react-calendar__month-view__days__day--weekend {
+  color: #cbd5e1 !important;
+  font-weight: 400 !important;
+}
+
+.hms-calendar .react-calendar__tile:enabled:hover,
+.hms-calendar .react-calendar__tile:enabled:focus {
+  background-color: #ecfdf5 !important;
   color: #065f46 !important;
 }
 
-.hms-calendar .react-calendar__tile--active {
-  background: #1a362d !important;
-  color: #ffffff !important;
+/* Today highlight (unselected) */
+.hms-calendar .react-calendar__tile--now {
+  background: #ecfdf5 !important;
+  color: #047857 !important;
+  font-weight: 700 !important;
+  box-shadow: inset 0 0 0 1.5px #10b981 !important;
 }
 
-.today {
-  background: linear-gradient(135deg, #00cc99 0%, #059669 100%) !important;
+.hms-calendar .react-calendar__tile--now:enabled:hover,
+.hms-calendar .react-calendar__tile--now:enabled:focus {
+  background: #d1fae5 !important;
+  color: #065f46 !important;
+}
+
+/* Selected / Active tile — always takes priority over hover/focus/weekend */
+.hms-calendar .react-calendar__tile--active,
+.hms-calendar .react-calendar__tile--active:enabled:hover,
+.hms-calendar .react-calendar__tile--active:enabled:focus,
+.hms-calendar .react-calendar__tile--hasActive,
+.hms-calendar .react-calendar__tile--hasActive:enabled:hover,
+.hms-calendar .react-calendar__tile--hasActive:enabled:focus {
+  background: #1a362d !important;
   color: #ffffff !important;
   font-weight: 700 !important;
-  border-radius: 0.65rem !important;
+  box-shadow: 0 3px 10px rgba(26, 54, 45, 0.25) !important;
+}
+
+/* Today + Selected */
+.hms-calendar .react-calendar__tile--now.react-calendar__tile--active,
+.hms-calendar .react-calendar__tile--now.react-calendar__tile--active:enabled:hover,
+.hms-calendar .react-calendar__tile--now.react-calendar__tile--active:enabled:focus {
+  background: linear-gradient(135deg, #00cc99 0%, #059669 100%) !important;
+  color: #ffffff !important;
+  box-shadow: 0 4px 12px rgba(5, 150, 105, 0.3) !important;
+}
+
+.hms-calendar .hms-cal-dot {
+  width: 4px;
+  height: 4px;
+  border-radius: 9999px;
+  background-color: #10b981;
+  margin-top: 2px;
+}
+
+.hms-calendar .react-calendar__tile--active .hms-cal-dot,
+.hms-calendar .react-calendar__tile--now.react-calendar__tile--active .hms-cal-dot {
+  background-color: #a7f3d0;
+}
+
+/* Rich text rendered report prose */
+.hms-prose p {
+  margin-bottom: 0.5rem;
+}
+
+.hms-prose p:last-child {
+  margin-bottom: 0;
+}
+
+.hms-prose ul {
+  list-style-type: disc;
+  padding-left: 1.5rem;
+  margin-top: 0.35rem;
+  margin-bottom: 0.5rem;
+}
+
+.hms-prose ol {
+  list-style-type: decimal;
+  padding-left: 1.5rem;
+  margin-top: 0.35rem;
+  margin-bottom: 0.5rem;
+}
+
+.hms-prose li {
+  margin-bottom: 0.25rem;
+}
+
+.hms-prose blockquote {
+  border-left: 3px solid #10b981;
+  padding-left: 0.75rem;
+  color: #475569;
+  font-style: italic;
+  margin: 0.5rem 0;
 }
 
 /* Rich text Quill polish */

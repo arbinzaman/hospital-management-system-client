@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import Calendar from "react-calendar";
 import "react-calendar/dist/Calendar.css";
@@ -12,7 +12,18 @@ import {
   FaUserMd,
   FaUserPlus,
 } from "react-icons/fa";
-import { FiPlus, FiTrendingDown, FiTrendingUp, FiClock, FiActivity } from "react-icons/fi";
+import {
+  FiPlus,
+  FiTrendingDown,
+  FiTrendingUp,
+  FiClock,
+  FiActivity,
+  FiChevronLeft,
+  FiChevronRight,
+  FiChevronsLeft,
+  FiChevronsRight,
+  FiCalendar,
+} from "react-icons/fi";
 import DashboardCard from "./DashboardCard";
 import NewPatientTable from "../NewPatientTable/NewPatientTable";
 import Spinner from "../../../Shared/Spinner";
@@ -20,10 +31,21 @@ import { apiFetch } from "../../../../services/api";
 import { useAuth } from "../../../../context/AuthContext";
 import { formatCurrency } from "../../../../utils/formatDate";
 
+const toDateKey = (dateLike) => {
+  if (!dateLike) return null;
+  const d = new Date(dateLike);
+  if (Number.isNaN(d.getTime())) return null;
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+};
+
 const DashBoard = () => {
   const { user, role } = useAuth();
   const [loading, setLoading] = useState(true);
-  const [selectedDate, setSelectedDate] = useState(new Date());
+  const [selectedDate, setSelectedDate] = useState(() => new Date());
+  const [activeStartDate, setActiveStartDate] = useState(() => new Date());
   const [stats, setStats] = useState({
     totalPatientsCount: 0,
     totalDoctorsCount: 0,
@@ -37,6 +59,7 @@ const DashBoard = () => {
     totalExpenses: 0,
     pendingTests: 0,
     totalAppointments: 0,
+    scheduleAppointments: [],
   });
 
   useEffect(() => {
@@ -106,7 +129,12 @@ const DashBoard = () => {
       icon: <FaCalendarCheck className="w-6 h-6" />,
       count: stats.availableDoctorsCount,
       accent: "emerald",
-      to: role === "doctor" ? "/myappointment" : canCreatePatient ? "/appointment" : null,
+      to:
+        role === "doctor"
+          ? "/myappointment"
+          : canCreatePatient
+          ? "/appointment"
+          : null,
     },
     {
       title: "Available Beds",
@@ -118,17 +146,51 @@ const DashBoard = () => {
     },
   ];
 
-  const tileClassName = ({ date, view }) => {
-    const today = new Date();
-    if (
-      view === "month" &&
-      date.getDate() === today.getDate() &&
-      date.getMonth() === today.getMonth() &&
-      date.getFullYear() === today.getFullYear()
-    ) {
-      return "today";
-    }
-    return null;
+  const eventsByDate = useMemo(() => {
+    const map = {};
+    const addEvent = (key, item) => {
+      if (!key) return;
+      if (!map[key]) map[key] = [];
+      map[key].push(item);
+    };
+    (stats.scheduleAppointments || []).forEach((appt) => {
+      const doctorName = appt?.appointed_to
+        ? `${appt.appointed_to.firstName} ${appt.appointed_to.lastName}`
+        : "Physician";
+      addEvent(toDateKey(appt.createdAt), {
+        id: `${appt._id}-visit`,
+        apptId: appt._id,
+        patientName: appt?.patient?.name || "Patient",
+        doctorName,
+        kind: "Consultation",
+        reason: appt.reason || "Clinical visit",
+      });
+      if (appt.nextVisit) {
+        addEvent(toDateKey(appt.nextVisit), {
+          id: `${appt._id}-followup`,
+          apptId: appt._id,
+          patientName: appt?.patient?.name || "Patient",
+          doctorName,
+          kind: "Follow-up",
+          reason: appt.reason || "Scheduled follow-up",
+        });
+      }
+    });
+    return map;
+  }, [stats.scheduleAppointments]);
+
+  const todayKey = toDateKey(new Date());
+  const selectedKey = toDateKey(selectedDate);
+  const selectedEvents = eventsByDate[selectedKey] || [];
+  const isViewingToday =
+    selectedKey === todayKey &&
+    activeStartDate.getMonth() === new Date().getMonth() &&
+    activeStartDate.getFullYear() === new Date().getFullYear();
+
+  const handleJumpToday = () => {
+    const now = new Date();
+    setSelectedDate(now);
+    setActiveStartDate(now);
   };
 
   if (loading) return <Spinner label="Loading clinical overview..." />;
@@ -146,7 +208,13 @@ const DashBoard = () => {
           </h1>
           <p className="text-xs sm:text-sm text-emerald-100/80 mt-1">
             Logged in as <span className="capitalize font-semibold text-white">{role}</span>{" "}
-            • {new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" })}
+            •{" "}
+            {new Date().toLocaleDateString("en-US", {
+              weekday: "long",
+              month: "long",
+              day: "numeric",
+              year: "numeric",
+            })}
           </p>
         </div>
 
@@ -199,58 +267,58 @@ const DashBoard = () => {
 
       {/* Financial & Lab Summary Strip */}
       {isAdminOrFinance && (
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-          <div className="hms-card p-4 flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
-              <FiTrendingUp className="w-5 h-5" />
+        <div className="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
+          <div className="hms-card p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center gap-2.5 sm:gap-3">
+            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+              <FiTrendingUp className="w-4 h-4 sm:w-5 sm:h-5" />
             </div>
             <div className="min-w-0">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 truncate">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
                 Collected Revenue
               </p>
-              <p className="text-base sm:text-lg font-extrabold text-slate-900">
+              <p className="text-base sm:text-lg font-extrabold text-slate-900 whitespace-nowrap">
                 {formatCurrency(stats.totalRevenue)}
               </p>
             </div>
           </div>
 
-          <div className="hms-card p-4 flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
-              <FiClock className="w-5 h-5" />
+          <div className="hms-card p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center gap-2.5 sm:gap-3">
+            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
+              <FiClock className="w-4 h-4 sm:w-5 sm:h-5" />
             </div>
             <div className="min-w-0">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 truncate">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
                 Pending Dues
               </p>
-              <p className="text-base sm:text-lg font-extrabold text-amber-600">
+              <p className="text-base sm:text-lg font-extrabold text-amber-600 whitespace-nowrap">
                 {formatCurrency(stats.pendingDue)}
               </p>
             </div>
           </div>
 
-          <div className="hms-card p-4 flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center shrink-0">
-              <FiTrendingDown className="w-5 h-5" />
+          <div className="hms-card p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center gap-2.5 sm:gap-3">
+            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center shrink-0">
+              <FiTrendingDown className="w-4 h-4 sm:w-5 sm:h-5" />
             </div>
             <div className="min-w-0">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 truncate">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
                 Total Expenses
               </p>
-              <p className="text-base sm:text-lg font-extrabold text-slate-900">
+              <p className="text-base sm:text-lg font-extrabold text-slate-900 whitespace-nowrap">
                 {formatCurrency(stats.totalExpenses)}
               </p>
             </div>
           </div>
 
-          <div className="hms-card p-4 flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-sky-50 text-sky-600 flex items-center justify-center shrink-0">
-              <FiActivity className="w-5 h-5" />
+          <div className="hms-card p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center gap-2.5 sm:gap-3">
+            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-sky-50 text-sky-600 flex items-center justify-center shrink-0">
+              <FiActivity className="w-4 h-4 sm:w-5 sm:h-5" />
             </div>
             <div className="min-w-0">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 truncate">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
                 Pending Lab Tests
               </p>
-              <p className="text-base sm:text-lg font-extrabold text-sky-700">
+              <p className="text-base sm:text-lg font-extrabold text-sky-700 whitespace-nowrap">
                 {stats.pendingTests} Reports
               </p>
             </div>
@@ -259,23 +327,111 @@ const DashBoard = () => {
       )}
 
       {/* Calendar + Recent Patients */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        <div className="lg:col-span-4 hms-card p-4 sm:p-5">
-          <div className="flex items-center justify-between mb-3">
-            <h2 className="text-base font-bold text-slate-900">Hospital Schedule</h2>
-            <span className="text-xs font-semibold text-emerald-600">
-              {selectedDate.toLocaleDateString("en-US", { month: "short", day: "numeric" })}
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+        <div className="xl:col-span-4 hms-card p-4 sm:p-5">
+          <div className="flex items-center justify-between gap-2 mb-3">
+            <h2 className="text-base font-bold text-slate-900 whitespace-nowrap">
+              Hospital Schedule
+            </h2>
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-100 text-xs font-semibold text-slate-700 whitespace-nowrap shrink-0">
+              <FiCalendar className="w-3 h-3 text-emerald-600" />
+              {selectedDate.toLocaleDateString("en-US", {
+                month: "short",
+                day: "numeric",
+              })}
             </span>
           </div>
+
           <Calendar
             className="hms-calendar"
+            locale="en-US"
             value={selectedDate}
-            onChange={setSelectedDate}
-            tileClassName={tileClassName}
+            activeStartDate={activeStartDate}
+            onActiveStartDateChange={({ activeStartDate: nextStart }) => {
+              if (nextStart) setActiveStartDate(nextStart);
+            }}
+            onChange={(val) => {
+              const next = Array.isArray(val) ? val[0] : val;
+              if (next instanceof Date && !Number.isNaN(next.getTime())) {
+                setSelectedDate(next);
+              }
+            }}
+            prevLabel={<FiChevronLeft className="w-4 h-4" />}
+            nextLabel={<FiChevronRight className="w-4 h-4" />}
+            prev2Label={<FiChevronsLeft className="w-4 h-4" />}
+            next2Label={<FiChevronsRight className="w-4 h-4" />}
+            tileContent={({ date, view }) => {
+              if (view !== "month") return null;
+              const hasEvents = (eventsByDate[toDateKey(date)] || []).length > 0;
+              return hasEvents ? <span className="hms-cal-dot" /> : null;
+            }}
           />
+
+          {/* Selected Date Agenda */}
+          <div className="mt-4 pt-3.5 border-t border-slate-100">
+            <div className="flex items-center justify-between gap-2 mb-2">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                {selectedDate.toLocaleDateString("en-US", {
+                  weekday: "short",
+                  month: "short",
+                  day: "numeric",
+                })}{" "}
+                Schedule
+              </p>
+              <div className="flex items-center gap-2 shrink-0">
+                {!isViewingToday && (
+                  <button
+                    type="button"
+                    onClick={handleJumpToday}
+                    className="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-emerald-50 text-emerald-700 hover:bg-emerald-100 transition cursor-pointer"
+                  >
+                    Today
+                  </button>
+                )}
+                <span className="text-[11px] font-semibold text-emerald-700">
+                  {selectedEvents.length}{" "}
+                  {selectedEvents.length === 1 ? "visit" : "visits"}
+                </span>
+              </div>
+            </div>
+
+            {selectedEvents.length === 0 ? (
+              <p className="text-xs text-slate-400 py-1.5">
+                No consultations or follow-ups scheduled for this date.
+              </p>
+            ) : (
+              <div className="space-y-2 max-h-40 overflow-y-auto pr-1">
+                {selectedEvents.slice(0, 4).map((ev) => (
+                  <Link
+                    key={ev.id}
+                    to={`/updatepresciption/${ev.apptId}`}
+                    className="flex items-start justify-between gap-2 p-2 rounded-xl bg-slate-50 hover:bg-emerald-50/70 border border-slate-100 hover:border-emerald-200 transition"
+                  >
+                    <div className="min-w-0">
+                      <p className="text-xs font-bold text-slate-800 truncate">
+                        {ev.patientName}
+                      </p>
+                      <p className="text-[11px] text-slate-500 truncate">
+                        {ev.doctorName}
+                      </p>
+                    </div>
+                    <span
+                      className={`shrink-0 px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                        ev.kind === "Follow-up"
+                          ? "bg-sky-50 text-sky-700"
+                          : "bg-emerald-50 text-emerald-700"
+                      }`}
+                    >
+                      {ev.kind}
+                    </span>
+                  </Link>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
 
-        <div className="lg:col-span-8">
+        <div className="xl:col-span-8 min-w-0">
           <NewPatientTable newPatients={stats.newPatients} />
         </div>
       </div>

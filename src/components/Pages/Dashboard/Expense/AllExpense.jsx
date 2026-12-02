@@ -200,12 +200,12 @@ const AllExpense = () => {
               <table className="w-full text-left border-collapse">
                 <thead>
                   <tr className="bg-slate-50/80 border-b border-slate-100 text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                    <th className="py-3 px-4">ID</th>
-                    <th className="py-3 px-4">Category</th>
-                    <th className="py-3 px-4 hidden md:table-cell">Description</th>
-                    <th className="py-3 px-4 hidden sm:table-cell">Date</th>
-                    <th className="py-3 px-4">Amount</th>
-                    <th className="py-3 px-4 text-right">Actions</th>
+                    <th className="py-3 px-3 hidden sm:table-cell">ID</th>
+                    <th className="py-3 px-3">Category</th>
+                    <th className="py-3 px-3 hidden xl:table-cell">Description</th>
+                    <th className="py-3 px-3 hidden md:table-cell">Date</th>
+                    <th className="py-3 px-3">Amount</th>
+                    <th className="py-3 px-3 text-right">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 text-sm">

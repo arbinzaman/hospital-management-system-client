@@ -35,19 +35,34 @@ const BedsRow = ({ bed, isAdmin, setRefetch }) => {
 
   return (
     <tr className="hover:bg-emerald-50/30 transition-colors">
-      <td className="py-3 px-4 font-mono text-xs font-semibold text-slate-500">
+      <td className="py-3 px-3 font-mono text-xs font-semibold text-slate-500 hidden sm:table-cell whitespace-nowrap">
         #{bed?.serialId}
       </td>
-      <td className="py-3 px-4 font-bold text-slate-900 whitespace-nowrap">
-        {bed?.name}
+      <td className="py-3 px-2.5 sm:px-3 min-w-0">
+        <div className="flex items-center gap-1.5 flex-wrap">
+          <p className="font-bold text-slate-900 whitespace-nowrap">{bed?.name}</p>
+          <span className="sm:hidden">
+            <StatusBadge variant={bed?.status ? "success" : "warning"} dot>
+              {bed?.status ? "Available" : "Occupied"}
+            </StatusBadge>
+          </span>
+        </div>
+        <p className="text-[11px] text-slate-500 sm:hidden truncate max-w-[165px] mt-0.5">
+          {bed?.category?.name || "—"}
+        </p>
+        {bed?.patient && (
+          <p className="text-[11px] font-medium text-emerald-700 md:hidden truncate max-w-[165px]">
+            {bed.patient.name}
+          </p>
+        )}
       </td>
-      <td className="py-3 px-4 text-xs font-semibold text-slate-700 whitespace-nowrap">
+      <td className="py-3 px-2.5 sm:px-3 text-xs font-semibold text-slate-700 hidden sm:table-cell whitespace-nowrap">
         {bed?.category?.name || "—"}
       </td>
-      <td className="py-3 px-4 text-xs font-semibold text-slate-600 hidden md:table-cell whitespace-nowrap">
+      <td className="py-3 px-2.5 sm:px-3 text-xs font-semibold text-slate-600 hidden lg:table-cell whitespace-nowrap">
         {formatCurrency(bed?.category?.charge)}
       </td>
-      <td className="py-3 px-4 whitespace-nowrap">
+      <td className="py-3 px-2.5 sm:px-3 hidden md:table-cell whitespace-nowrap">
         {bed?.patient ? (
           <Link
             to={`/patient/newpatientprofile/${bed.patient._id}`}
@@ -59,19 +74,19 @@ const BedsRow = ({ bed, isAdmin, setRefetch }) => {
           <span className="text-xs text-slate-400">Unassigned</span>
         )}
       </td>
-      <td className="py-3 px-4 whitespace-nowrap">
+      <td className="py-3 px-2.5 sm:px-3 hidden sm:table-cell whitespace-nowrap">
         <StatusBadge variant={bed?.status ? "success" : "warning"} dot>
           {bed?.status ? "Available" : "Occupied"}
         </StatusBadge>
       </td>
-      <td className="py-3 px-4 whitespace-nowrap">
-        <div className="flex items-center justify-end gap-1.5">
+      <td className="py-3 px-2.5 sm:px-3 whitespace-nowrap">
+        <div className="flex items-center justify-end gap-1">
           <Link
             to={`/bed/details/${bed._id}`}
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-50 text-emerald-700 hover:bg-emerald-500 hover:text-white transition"
+            className="inline-flex items-center gap-1 px-2 sm:px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-50 text-emerald-700 hover:bg-emerald-500 hover:text-white transition"
           >
             <FaEye className="w-3.5 h-3.5" />
-            Details
+            <span>Details</span>
           </Link>
           {isAdmin && (
             <button

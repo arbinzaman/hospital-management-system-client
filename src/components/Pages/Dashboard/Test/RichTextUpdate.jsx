@@ -26,7 +26,7 @@ const FORMATS = [
   "bullet",
 ];
 
-const RichTextUpdate = ({ id, initialTest }) => {
+const RichTextUpdate = ({ id, initialTest, leftAction = null }) => {
   const [content, setContent] = useState(initialTest?.remarks || "");
   const [image, setImage] = useState(null);
   const [imageUrl, setImageUrl] = useState(initialTest?.image_url || "");
@@ -137,7 +137,8 @@ const RichTextUpdate = ({ id, initialTest }) => {
         )}
       </div>
 
-      <div className="flex justify-end">
+      <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-slate-100">
+        <div>{leftAction}</div>
         <button type="button" onClick={handleSubmit} className="hms-btn-primary">
           <FaSave className="w-4 h-4" />
           Save & Publish Report

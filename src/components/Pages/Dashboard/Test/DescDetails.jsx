@@ -2,12 +2,15 @@ import React from "react";
 
 const DescDetails = ({ test }) => {
   if (test?.file_url) {
+    const pdfSrc = test.file_url.includes("#")
+      ? test.file_url
+      : `${test.file_url}#navpanes=0&view=FitH`;
     return (
-      <div className="rounded-xl overflow-hidden border border-slate-200">
+      <div className="rounded-xl overflow-hidden border border-slate-200 bg-slate-100">
         <iframe
           title="Uploaded Radiology Report"
           className="w-full h-[520px] sm:h-[640px]"
-          src={test.file_url}
+          src={pdfSrc}
         />
       </div>
     );
@@ -22,11 +25,11 @@ const DescDetails = ({ test }) => {
   }
 
   return (
-    <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-start p-4 rounded-xl border border-slate-200/80 bg-slate-50/40">
+    <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-start p-4 sm:p-5 rounded-xl border border-slate-200/80 bg-slate-50/40">
       <div
         className={`${
           test?.image_url ? "md:col-span-7" : "md:col-span-12"
-        } prose prose-sm max-w-none text-slate-800 leading-relaxed space-y-2`}
+        } hms-prose text-sm text-slate-800 leading-relaxed`}
         dangerouslySetInnerHTML={{ __html: test?.remarks || "" }}
       />
       {test?.image_url && (

@@ -482,6 +482,9 @@ export const handleDemoRequest = async (rawPath, options = {}) => {
     const totalExpenses = db.expenses.reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
     const pendingTests = db.tests.filter((t) => !t.available).length;
     const totalAppointments = db.appointments.length;
+    const scheduleAppointments = [...db.appointments]
+      .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
+      .map((a) => populateAppointment(db, a));
 
     return {
       status: "success",
@@ -499,6 +502,7 @@ export const handleDemoRequest = async (rawPath, options = {}) => {
         totalExpenses,
         pendingTests,
         totalAppointments,
+        scheduleAppointments,
       },
     };
   }

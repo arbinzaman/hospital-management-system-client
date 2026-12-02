@@ -131,10 +131,10 @@ const AllExpenseCategories = () => {
               <table className="w-full text-left border-collapse">
                 <thead>
                   <tr className="bg-slate-50/80 border-b border-slate-100 text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                    <th className="py-3 px-4">#</th>
-                    <th className="py-3 px-4">Category Name</th>
-                    <th className="py-3 px-4 hidden md:table-cell">Description</th>
-                    <th className="py-3 px-4 text-right">Actions</th>
+                    <th className="py-3 px-3 hidden sm:table-cell">#</th>
+                    <th className="py-3 px-3">Category Name</th>
+                    <th className="py-3 px-3 hidden lg:table-cell">Description</th>
+                    <th className="py-3 px-3 text-right">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 text-sm">

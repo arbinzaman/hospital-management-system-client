@@ -155,12 +155,12 @@ const AllUser = () => {
               <table className="w-full text-left border-collapse">
                 <thead>
                   <tr className="bg-slate-50/80 border-b border-slate-100 text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                    <th className="py-3 px-4">#</th>
-                    <th className="py-3 px-4">Staff Member</th>
-                    <th className="py-3 px-4 hidden md:table-cell">ID</th>
-                    <th className="py-3 px-4 hidden sm:table-cell">Phone</th>
-                    <th className="py-3 px-4">Role</th>
-                    <th className="py-3 px-4">Status</th>
+                    <th className="py-3 px-3 hidden sm:table-cell">#</th>
+                    <th className="py-3 px-3">Staff Member</th>
+                    <th className="py-3 px-3 hidden lg:table-cell">ID</th>
+                    <th className="py-3 px-3 hidden md:table-cell">Phone</th>
+                    <th className="py-3 px-3 hidden sm:table-cell">Role</th>
+                    <th className="py-3 px-3 text-right sm:text-left">Status</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 text-sm">
@@ -168,30 +168,35 @@ const AllUser = () => {
                     const name = `${u.firstName} ${u.lastName}`;
                     return (
                       <tr key={u._id} className="hover:bg-emerald-50/30">
-                        <td className="py-3 px-4 text-xs font-semibold text-slate-400">
+                        <td className="py-3 px-3 text-xs font-semibold text-slate-400 hidden sm:table-cell">
                           {(state.pageNumber - 1) * state.size + i + 1}
                         </td>
-                        <td className="py-3 px-4 whitespace-nowrap">
-                          <div className="flex items-center gap-3">
+                        <td className="py-3 px-3 min-w-0">
+                          <div className="flex items-center gap-2.5 sm:gap-3">
                             <Avatar src={u.imageURL} name={name} size="sm" />
-                            <div>
-                              <p className="font-bold text-slate-900">{name}</p>
-                              <p className="text-xs text-slate-500">{u.email}</p>
+                            <div className="min-w-0">
+                              <p className="font-bold text-slate-900 truncate max-w-[175px] sm:max-w-none">{name}</p>
+                              <p className="text-xs text-slate-500 truncate max-w-[175px] sm:max-w-none">{u.email}</p>
+                              <div className="mt-1 sm:hidden">
+                                <StatusBadge variant="info">
+                                  <span className="capitalize">{u.role}</span>
+                                </StatusBadge>
+                              </div>
                             </div>
                           </div>
                         </td>
-                        <td className="py-3 px-4 font-mono text-xs text-slate-600 hidden md:table-cell whitespace-nowrap">
+                        <td className="py-3 px-3 font-mono text-xs text-slate-600 hidden lg:table-cell whitespace-nowrap">
                           {u.serialId || "Super-Admin"}
                         </td>
-                        <td className="py-3 px-4 text-xs text-slate-600 hidden sm:table-cell whitespace-nowrap">
+                        <td className="py-3 px-3 text-xs text-slate-600 hidden md:table-cell whitespace-nowrap">
                           {u.phone}
                         </td>
-                        <td className="py-3 px-4 whitespace-nowrap">
+                        <td className="py-3 px-3 hidden sm:table-cell whitespace-nowrap">
                           <StatusBadge variant="info">
                             <span className="capitalize">{u.role}</span>
                           </StatusBadge>
                         </td>
-                        <td className="py-3 px-4 whitespace-nowrap">
+                        <td className="py-3 px-3 whitespace-nowrap text-right sm:text-left">
                           <StatusBadge
                             variant={u.status === "active" ? "success" : "neutral"}
                             dot

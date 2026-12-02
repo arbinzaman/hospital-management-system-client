@@ -31,7 +31,9 @@ const PageHeader = ({ title, subtitle, count, backTo, backLabel = "Back", action
           )}
         </div>
         {actions && (
-          <div className="flex items-center gap-2 flex-wrap">{actions}</div>
+          <div className="flex items-center sm:justify-end gap-2 flex-wrap shrink-0">
+            {actions}
+          </div>
         )}
       </div>
     </div>

@@ -37,26 +37,39 @@ const PatientReports = ({ reports = [], qr = false }) => {
       <table className="w-full text-left border-collapse">
         <thead>
           <tr className="bg-slate-50 border-b border-slate-100 text-[11px] font-bold uppercase tracking-wider text-slate-500">
-            <th className="py-2.5 px-3">Serial</th>
-            <th className="py-2.5 px-3">Test Name</th>
-            <th className="py-2.5 px-3 hidden sm:table-cell">Date</th>
-            <th className="py-2.5 px-3">Status</th>
-            <th className="py-2.5 px-3 text-right">Action</th>
+            <th className="py-2.5 px-2.5 sm:px-3 hidden sm:table-cell">Serial</th>
+            <th className="py-2.5 px-2.5 sm:px-3">Test Name</th>
+            <th className="py-2.5 px-2.5 sm:px-3 hidden md:table-cell">Date</th>
+            <th className="py-2.5 px-2.5 sm:px-3 hidden sm:table-cell">Status</th>
+            <th className="py-2.5 px-2.5 sm:px-3 text-right">Action</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-slate-100 text-xs sm:text-sm">
           {reports.map((report) => (
             <tr key={report._id} className="hover:bg-slate-50/70">
-              <td className="py-3 px-3 font-mono text-xs font-semibold text-slate-600">
+              <td className="py-3 px-2.5 sm:px-3 font-mono text-xs font-semibold text-slate-600 hidden sm:table-cell whitespace-nowrap">
                 #{report.serialId}
               </td>
-              <td className="py-3 px-3 font-semibold text-slate-800">
-                {report?.category?.name || "Diagnostic Test"}
+              <td className="py-3 px-2.5 sm:px-3 min-w-0">
+                <p className="font-semibold text-slate-800">
+                  {report?.category?.name || "Diagnostic Test"}
+                </p>
+                <div className="flex items-center gap-1.5 mt-1 sm:hidden">
+                  <span className="font-mono text-[11px] text-slate-400">
+                    #{report.serialId}
+                  </span>
+                  <StatusBadge
+                    variant={report.available ? "success" : "warning"}
+                    dot
+                  >
+                    {report.available ? "Ready" : "Pending"}
+                  </StatusBadge>
+                </div>
               </td>
-              <td className="py-3 px-3 text-xs text-slate-500 hidden sm:table-cell whitespace-nowrap">
+              <td className="py-3 px-2.5 sm:px-3 text-xs text-slate-500 hidden md:table-cell whitespace-nowrap">
                 {formatDate(report.createdAt)}
               </td>
-              <td className="py-3 px-3 whitespace-nowrap">
+              <td className="py-3 px-2.5 sm:px-3 hidden sm:table-cell whitespace-nowrap">
                 <StatusBadge
                   variant={report.available ? "success" : "warning"}
                   dot
@@ -64,7 +77,7 @@ const PatientReports = ({ reports = [], qr = false }) => {
                   {report.available ? "Ready" : "Pending"}
                 </StatusBadge>
               </td>
-              <td className="py-3 px-3 text-right whitespace-nowrap">
+              <td className="py-3 px-2.5 sm:px-3 text-right whitespace-nowrap">
                 {qr ? (
                   report.file_url ? (
                     <button

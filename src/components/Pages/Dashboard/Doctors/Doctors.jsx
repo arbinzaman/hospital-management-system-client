@@ -153,12 +153,12 @@ const Doctors = () => {
               <table className="w-full text-left border-collapse">
                 <thead>
                   <tr className="bg-slate-50/80 border-b border-slate-100 text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                    <th className="py-3 px-4">#</th>
-                    <th className="py-3 px-4">Physician</th>
-                    <th className="py-3 px-4 hidden md:table-cell">ID</th>
-                    <th className="py-3 px-4 hidden sm:table-cell">Specialty</th>
-                    <th className="py-3 px-4 hidden lg:table-cell">Contact</th>
-                    <th className="py-3 px-4">Status</th>
+                    <th className="py-3 px-3 hidden sm:table-cell">#</th>
+                    <th className="py-3 px-3">Physician</th>
+                    <th className="py-3 px-3 hidden md:table-cell">ID</th>
+                    <th className="py-3 px-3 hidden sm:table-cell">Specialty</th>
+                    <th className="py-3 px-3 hidden lg:table-cell">Contact</th>
+                    <th className="py-3 px-3 text-right sm:text-left">Status</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 text-sm">
@@ -166,33 +166,36 @@ const Doctors = () => {
                     const name = `${doctor.firstName} ${doctor.lastName}`;
                     return (
                       <tr key={doctor._id} className="hover:bg-emerald-50/30">
-                        <td className="py-3 px-4 text-xs font-semibold text-slate-400">
+                        <td className="py-3 px-3 text-xs font-semibold text-slate-400 hidden sm:table-cell">
                           {(state.pageNumber - 1) * state.size + i + 1}
                         </td>
-                        <td className="py-3 px-4 whitespace-nowrap">
-                          <div className="flex items-center gap-3">
+                        <td className="py-3 px-3 min-w-0">
+                          <div className="flex items-center gap-2.5 sm:gap-3">
                             <Avatar src={doctor.imageURL} name={name} size="sm" />
-                            <div>
-                              <p className="font-bold text-slate-900">{name}</p>
-                              <p className="text-xs text-slate-500">{doctor.email}</p>
+                            <div className="min-w-0">
+                              <p className="font-bold text-slate-900 truncate max-w-[175px] sm:max-w-none">{name}</p>
+                              <p className="text-xs text-slate-500 truncate max-w-[175px] sm:max-w-none">
+                                <span className="sm:hidden">{doctor.specialty || "General Medicine"}</span>
+                                <span className="hidden sm:inline">{doctor.email}</span>
+                              </p>
                             </div>
                           </div>
                         </td>
-                        <td className="py-3 px-4 font-mono text-xs text-slate-600 hidden md:table-cell whitespace-nowrap">
+                        <td className="py-3 px-3 font-mono text-xs text-slate-600 hidden md:table-cell whitespace-nowrap">
                           {doctor.serialId}
                         </td>
-                        <td className="py-3 px-4 text-xs font-medium text-slate-700 hidden sm:table-cell whitespace-nowrap">
+                        <td className="py-3 px-3 text-xs font-medium text-slate-700 hidden sm:table-cell whitespace-nowrap">
                           {doctor.specialty || "General Medicine"}
                         </td>
-                        <td className="py-3 px-4 text-xs text-slate-600 hidden lg:table-cell whitespace-nowrap">
+                        <td className="py-3 px-3 text-xs text-slate-600 hidden lg:table-cell whitespace-nowrap">
                           {doctor.phone}
                         </td>
-                        <td className="py-3 px-4 whitespace-nowrap">
+                        <td className="py-3 px-3 whitespace-nowrap text-right sm:text-left">
                           <StatusBadge
                             variant={doctor.status === "active" ? "success" : "neutral"}
                             dot
                           >
-                            {doctor.status}
+                            <span className="capitalize">{doctor.status}</span>
                           </StatusBadge>
                         </td>
                       </tr>

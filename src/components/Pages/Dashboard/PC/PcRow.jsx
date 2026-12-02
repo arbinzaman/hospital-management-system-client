@@ -35,31 +35,40 @@ const PcRow = ({ pc, isAdmin, setRefetch }) => {
 
   return (
     <tr className="hover:bg-emerald-50/30 transition-colors">
-      <td className="py-3 px-4 font-mono text-xs font-semibold text-slate-500">
+      <td className="py-3 px-3 font-mono text-xs font-semibold text-slate-500 hidden sm:table-cell whitespace-nowrap">
         #{pc?.serialId}
       </td>
-      <td className="py-3 px-4 whitespace-nowrap">
-        <p className="font-bold text-slate-900">{pc?.name}</p>
-        <p className="text-xs text-slate-500">{pc?.organization || "Independent"}</p>
+      <td className="py-3 px-3 min-w-0">
+        <p className="font-bold text-slate-900 truncate max-w-[175px] sm:max-w-none">{pc?.name}</p>
+        <p className="text-xs text-slate-500 truncate max-w-[175px] sm:max-w-none">
+          {pc?.organization || "Independent"}
+        </p>
+        <div className="mt-1 sm:hidden">
+          <StatusBadge variant={pc?.unpaidCommission > 0 ? "warning" : "success"}>
+            {pc?.unpaidCommission > 0
+              ? `${formatCurrency(pc.unpaidCommission)} Due`
+              : "Settled"}
+          </StatusBadge>
+        </div>
       </td>
-      <td className="py-3 px-4 text-xs text-slate-600 hidden sm:table-cell whitespace-nowrap">
+      <td className="py-3 px-3 text-xs text-slate-600 hidden md:table-cell whitespace-nowrap">
         {pc?.phone}
       </td>
-      <td className="py-3 px-4 text-xs text-slate-600 hidden md:table-cell whitespace-nowrap">
+      <td className="py-3 px-3 text-xs text-slate-600 hidden lg:table-cell whitespace-nowrap">
         {pc?.location}
       </td>
-      <td className="py-3 px-4 whitespace-nowrap">
+      <td className="py-3 px-3 hidden sm:table-cell whitespace-nowrap">
         <StatusBadge variant={pc?.unpaidCommission > 0 ? "warning" : "success"}>
           {pc?.unpaidCommission > 0
             ? `${formatCurrency(pc.unpaidCommission)} Due`
             : "Settled"}
         </StatusBadge>
       </td>
-      <td className="py-3 px-4 whitespace-nowrap">
-        <div className="flex items-center justify-end gap-1.5">
+      <td className="py-3 px-3 whitespace-nowrap">
+        <div className="flex items-center justify-end gap-1">
           <Link
             to={`/pc/details/${pc._id}`}
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-50 text-emerald-700 hover:bg-emerald-500 hover:text-white transition"
+            className="inline-flex items-center gap-1 px-2 sm:px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-50 text-emerald-700 hover:bg-emerald-500 hover:text-white transition"
           >
             <FaEye className="w-3.5 h-3.5" />
             Details
@@ -69,6 +78,7 @@ const PcRow = ({ pc, isAdmin, setRefetch }) => {
               type="button"
               disabled={delLoading}
               onClick={() => handleDelete(pc._id)}
+              title="Delete Partner"
               className="inline-flex items-center justify-center w-8 h-8 rounded-lg text-rose-600 hover:bg-rose-50 transition disabled:opacity-40"
             >
               <FaTrash className="w-3.5 h-3.5" />

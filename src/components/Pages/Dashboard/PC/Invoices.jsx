@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { Link } from "react-router-dom";
 import { toast } from "react-toastify";
-import { FaCheckCircle, FaEye } from "react-icons/fa";
+import { FaCheckCircle, FaEye, FaUndo } from "react-icons/fa";
 import formatDate, { formatCurrency } from "../../../../utils/formatDate";
 import StatusBadge from "../../../Shared/StatusBadge";
 import EmptyState from "../../../Shared/EmptyState";
@@ -85,9 +85,17 @@ const Invoices = ({ expense, refetch, setRefetch }) => {
                         type="button"
                         disabled={togglingId === entry._id}
                         onClick={() => togglePaid(entry._id)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-amber-50 text-amber-700 hover:bg-amber-500 hover:text-white transition"
+                        className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition ${
+                          entry.paid
+                            ? "bg-slate-100 text-slate-600 hover:bg-amber-500 hover:text-white"
+                            : "bg-emerald-50 text-emerald-700 hover:bg-emerald-600 hover:text-white"
+                        }`}
                       >
-                        <FaCheckCircle className="w-3.5 h-3.5" />
+                        {entry.paid ? (
+                          <FaUndo className="w-3 h-3" />
+                        ) : (
+                          <FaCheckCircle className="w-3.5 h-3.5" />
+                        )}
                         {entry.paid ? "Mark Unpaid" : "Mark Paid"}
                       </button>
                       <Link

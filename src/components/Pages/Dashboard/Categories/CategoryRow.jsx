@@ -32,22 +32,33 @@ const CategoryRow = ({ category, i, refetch, setRefetch }) => {
     });
   };
 
+  const subCount = category?.subCategories?.length || 0;
+
   return (
     <tr className="hover:bg-emerald-50/30 transition-colors">
-      <td className="py-3 px-4 text-xs font-semibold text-slate-400">{i + 1}</td>
-      <td className="py-3 px-4 font-semibold text-slate-900 whitespace-nowrap">
-        {category?.name}
+      <td className="py-3 px-3 text-xs font-semibold text-slate-400 hidden sm:table-cell">
+        {i + 1}
       </td>
-      <td className="py-3 px-4 text-xs text-slate-500 hidden md:table-cell max-w-md truncate">
+      <td className="py-3 px-3 min-w-0">
+        <p className="font-semibold text-slate-900 truncate max-w-[185px] sm:max-w-none">
+          {category?.name}
+        </p>
+        <div className="mt-1 sm:hidden">
+          <StatusBadge variant="info">
+            {subCount} {subCount === 1 ? "Test" : "Tests"}
+          </StatusBadge>
+        </div>
+      </td>
+      <td className="py-3 px-3 text-xs text-slate-500 hidden lg:table-cell max-w-md truncate">
         {category?.description || "—"}
       </td>
-      <td className="py-3 px-4 whitespace-nowrap">
+      <td className="py-3 px-3 hidden sm:table-cell whitespace-nowrap">
         <StatusBadge variant="info">
-          {category?.subCategories?.length || 0} Tests
+          {subCount} {subCount === 1 ? "Test" : "Tests"}
         </StatusBadge>
       </td>
-      <td className="py-3 px-4 whitespace-nowrap">
-        <div className="flex items-center justify-end gap-1.5">
+      <td className="py-3 px-3 whitespace-nowrap">
+        <div className="flex items-center justify-end gap-1">
           <Link
             to={`/category/${category?._id}`}
             className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-50 text-emerald-700 hover:bg-emerald-500 hover:text-white transition"

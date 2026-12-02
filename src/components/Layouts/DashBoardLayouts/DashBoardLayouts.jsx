@@ -15,7 +15,7 @@ import {
 import { TbFileInvoice } from "react-icons/tb";
 import { VscReferences } from "react-icons/vsc";
 import { BiMoneyWithdraw } from "react-icons/bi";
-import { FiLayers } from "react-icons/fi";
+import { FiLayers, FiX } from "react-icons/fi";
 
 const DashBoardLayouts = () => {
   const { user, role } = useUserData();
@@ -33,9 +33,24 @@ const DashBoardLayouts = () => {
   const isFinance = isReception || role === "accountant";
   const isDoctor = role === "doctor";
 
-  const navContent = (
+  const renderNavContent = (isMobileDrawer = false) => (
     <div className="flex flex-col h-full justify-between p-3.5 bg-tahiti-darkGreen text-white overflow-y-auto">
       <div>
+        {isMobileDrawer && (
+          <div className="flex items-center justify-between px-1 pb-3 mb-2 border-b border-white/10">
+            <span className="text-sm font-extrabold tracking-tight">
+              <span className="text-emerald-400">UNIECH</span> HMS
+            </span>
+            <button
+              type="button"
+              onClick={() => setSidebarOpen(false)}
+              aria-label="Close navigation menu"
+              className="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 text-white transition"
+            >
+              <FiX className="w-4 h-4" />
+            </button>
+          </div>
+        )}
         <Profile userInfo={user} />
 
         <div className="mt-4 pt-3 border-t border-white/10">
@@ -166,7 +181,7 @@ const DashBoardLayouts = () => {
       <div className="flex flex-1 relative">
         {/* Desktop Sidebar */}
         <aside className="hidden lg:block w-64 shrink-0 sticky top-16 h-[calc(100vh-4rem)] border-r border-emerald-900/20 no-print">
-          {navContent}
+          {renderNavContent(false)}
         </aside>
 
         {/* Mobile Slide-Over Drawer */}
@@ -177,7 +192,7 @@ const DashBoardLayouts = () => {
               onClick={() => setSidebarOpen(false)}
             />
             <aside className="relative z-10 w-72 max-w-[82vw] h-full shadow-2xl">
-              {navContent}
+              {renderNavContent(true)}
             </aside>
           </div>
         )}

@@ -170,9 +170,10 @@ const UpdateTest = () => {
 
         {/* Rich Text Mode */}
         {test?.category?.type === "description" && !fileUpToggle && (
-          <div className="space-y-4">
-            <RichTextUpdate id={testId} initialTest={test} />
-            <div className="pt-3 border-t border-slate-100">
+          <RichTextUpdate
+            id={testId}
+            initialTest={test}
+            leftAction={
               <button
                 type="button"
                 onClick={() => setFileUpToggle(true)}
@@ -181,8 +182,8 @@ const UpdateTest = () => {
                 <FaFileUpload className="w-3.5 h-3.5" />
                 Upload PDF Report Instead
               </button>
-            </div>
-          </div>
+            }
+          />
         )}
 
         {/* Structured Parameter Table Mode */}
